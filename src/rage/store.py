@@ -79,6 +79,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_messages_week ON messages(week_start);
         CREATE INDEX IF NOT EXISTS idx_messages_model ON messages(model);
         CREATE INDEX IF NOT EXISTS idx_messages_role ON messages(role);
+        CREATE INDEX IF NOT EXISTS idx_messages_context ON messages(conversation_id, role, ts);
 
         CREATE TABLE IF NOT EXISTS scores (
             message_id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
@@ -118,26 +119,32 @@ def init_schema(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-def reset_database(conn: sqlite3.Connection) -> None:
-    conn.executescript(
-        """
-        DELETE FROM scores;
-        DELETE FROM messages;
-        DELETE FROM conversations;
-        DELETE FROM scan_runs;
-        """
-    )
-    conn.commit()
-
-
 def save_conversation(
     conn: sqlite3.Connection,
     conv: Conversation,
     user_scores: dict[str, ScoreResult],
     lexicon_version: str,
+    *,
+    append: bool = False,
 ) -> None:
     conversation_id = conv.key
-    conn.execute("DELETE FROM messages WHERE conversation_id = ?", (conversation_id,))
+    started = conv.started_at.isoformat() if conv.started_at else None
+    ended = conv.ended_at.isoformat() if conv.ended_at else None
+    count = len(conv.messages)
+    if append:
+        # A live turn is a delta, not a replacement snapshot of the session.
+        previous = conn.execute(
+            "SELECT started_at, ended_at, message_count FROM conversations WHERE id = ?",
+            (conversation_id,),
+        ).fetchone()
+        if previous:
+            count += previous["message_count"]
+            if previous["started_at"] and (not started or previous["started_at"] < started):
+                started = previous["started_at"]
+            if previous["ended_at"] and (not ended or previous["ended_at"] > ended):
+                ended = previous["ended_at"]
+    else:
+        conn.execute("DELETE FROM messages WHERE conversation_id = ?", (conversation_id,))
     conn.execute(
         """
         INSERT INTO conversations
@@ -158,14 +165,13 @@ def save_conversation(
             conv.title,
             conv.project,
             conv.model,
-            conv.started_at.isoformat() if conv.started_at else None,
-            conv.ended_at.isoformat() if conv.ended_at else None,
-            len(conv.messages),
+            started,
+            ended,
+            count,
         ),
     )
 
     message_rows = []
-    score_rows = []
     for msg in conv.messages:
         message_rows.append(
             (
@@ -183,24 +189,6 @@ def save_conversation(
                 json.dumps(msg.meta, ensure_ascii=False) if msg.meta else None,
             )
         )
-        result = user_scores.get(msg.key)
-        if result is not None:
-            score_rows.append(
-                (
-                    msg.key,
-                    result.score,
-                    result.raw,
-                    int(result.is_event),
-                    json.dumps(result.categories, ensure_ascii=False),
-                    json.dumps(result.matches, ensure_ascii=False),
-                    lexicon_version,
-                    SCORE_VERSION,
-                    int(result.apology),
-                    int(result.defensive),
-                    json.dumps(result.flags, ensure_ascii=False),
-                )
-            )
-
     conn.executemany(
         """
         INSERT OR REPLACE INTO messages
@@ -210,17 +198,40 @@ def save_conversation(
         """,
         message_rows,
     )
-    if score_rows:
-        conn.executemany(
-            """
-            INSERT OR REPLACE INTO scores
-                (message_id, score, raw, is_event, categories, matches, lexicon_version,
-                 score_version, prev_assistant_apology, prev_assistant_defensive, flags)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            score_rows,
-        )
+    save_scores(conn, user_scores, lexicon_version)
     conn.commit()
+
+
+def save_scores(
+    conn: sqlite3.Connection,
+    user_scores: dict[str, ScoreResult],
+    lexicon_version: str,
+) -> None:
+    """Write scores in the caller's transaction, without replacing indexed messages."""
+    conn.executemany(
+        """
+        INSERT OR REPLACE INTO scores
+            (message_id, score, raw, is_event, categories, matches, lexicon_version,
+             score_version, prev_assistant_apology, prev_assistant_defensive, flags)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            (
+                key,
+                result.score,
+                result.raw,
+                int(result.is_event),
+                json.dumps(result.categories, ensure_ascii=False),
+                json.dumps(result.matches, ensure_ascii=False),
+                lexicon_version,
+                SCORE_VERSION,
+                int(result.apology),
+                int(result.defensive),
+                json.dumps(result.flags, ensure_ascii=False),
+            )
+            for key, result in user_scores.items()
+        ),
+    )
 
 
 def start_scan_run(conn: sqlite3.Connection) -> int:

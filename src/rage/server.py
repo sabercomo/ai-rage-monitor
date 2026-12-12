@@ -437,12 +437,9 @@ class Handler(BaseHTTPRequestHandler):
                             text,
                             source=params.get("source") or None,
                             days=days,
+                            events_only=params.get("events_only") in {"1", "true"},
                             limit=min(int(params.get("limit", 20)), 100),
                         )
-                        if params.get("events_only") in {"1", "true"}:
-                            payload["results"] = [
-                                item for item in payload["results"] if item.get("is_event")
-                            ]
                     else:
                         results = query.search(
                             conn,

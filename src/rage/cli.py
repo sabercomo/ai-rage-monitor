@@ -209,12 +209,11 @@ def _cmd_search(args: argparse.Namespace) -> int:
             args.query,
             source=source,
             days=days,
+            events_only=args.events_only,
             limit=args.limit,
         )
         results = payload["results"]
         mode = payload["mode"]
-        if args.events_only:
-            results = [item for item in results if item.get("is_event")]
     else:
         results = query.search(
             conn,
@@ -467,7 +466,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--chatgpt", type=Path, help="ChatGPT 导出的 conversations.json")
     scan.add_argument("--sources", help="逗号分隔：claude_code,codex,antigravity,claude_ai,chatgpt")
     scan.add_argument("--max-files", type=int, default=None, help="每个来源最多读取多少个文件/会话（调试用）")
-    scan.add_argument("--reset", action="store_true", help="先清空数据库再扫")
+    scan.add_argument("--reset", action="store_true", help="重建本次扫描的文件来源，保留 Magpie 实时历史")
     scan.add_argument("--lexicon", type=Path, help="整份替换内置词库 JSON（默认自动叠加用户词库）")
     scan.add_argument("--json", action="store_true")
     scan.set_defaults(func=_cmd_scan)

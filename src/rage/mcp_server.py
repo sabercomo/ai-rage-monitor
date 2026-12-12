@@ -95,12 +95,9 @@ def tool_search(args: dict[str, Any]) -> dict[str, Any]:
                 text,
                 source=args.get("source") or None,
                 days=_period_days(args.get("period") or "all"),
+                events_only=bool(args.get("events_only")),
                 limit=min(int(args.get("limit") or 10), 30),
             )
-            if args.get("events_only"):
-                payload["results"] = [
-                    item for item in payload["results"] if item.get("is_event")
-                ]
             payload["count"] = len(payload["results"])
             return payload
         results = query.search(
@@ -343,7 +340,10 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "antigravity_root": {"type": "string", "description": "Antigravity 数据目录；默认自动找 IDE / CLI / Orca"},
                 "claude_ai": {"type": "string", "description": "Claude.ai conversations.json"},
                 "chatgpt": {"type": "string", "description": "ChatGPT conversations.json"},
-                "reset": {"type": "boolean", "default": False},
+                "reset": {
+                    "type": "boolean", "default": False,
+                    "description": "重建本次扫描的文件来源，保留 Magpie 实时历史",
+                },
                 "max_files": {"type": "integer", "minimum": 1},
             },
             "additionalProperties": False,

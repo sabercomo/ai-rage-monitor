@@ -59,7 +59,14 @@ class SourceResult:
     errors: int = 0
 
 
-def _finalize(conv: Conversation, lex: Lexicon) -> dict[str, ScoreResult]:
+def _finalize(
+    conv: Conversation,
+    lex: Lexicon,
+    *,
+    prev_user_text: str | None = None,
+    last_assistant_text: str | None = None,
+    last_assistant_model: str | None = None,
+) -> dict[str, ScoreResult]:
     if not conv.messages:
         return {}
 
@@ -73,9 +80,6 @@ def _finalize(conv: Conversation, lex: Lexicon) -> dict[str, ScoreResult]:
     if not conv.model:
         conv.model = default_model
 
-    last_assistant_text: str | None = None
-    last_assistant_model: str | None = None
-    prev_user_text: str | None = None
     scores: dict[str, ScoreResult] = {}
 
     for msg in conv.messages:
@@ -118,8 +122,8 @@ def ingest_turn(
 ) -> dict[str, Any] | None:
     """Store one real-time turn from Magpie hooks and score it.
 
-    A session keeps its recent messages so "AI 认错后下一轮" still works; the
-    session is capped at 40 messages to keep rescoring cheap.
+    Only the preceding user and assistant messages are needed for scoring.
+    Earlier turns are never rewritten or truncated.
     """
     user_text = strip_tags(payload.get("user_text") or "").strip()
     if not user_text:
@@ -132,77 +136,66 @@ def ingest_turn(
         f"{session}|{timestamp.isoformat()}|{user_text}".encode("utf-8")
     ).hexdigest()[:16]
     source_id = session or f"adhoc-{digest}"
-    conversation_id = f"magpie:{source_id}"
+    user = Message("magpie", source_id, f"u-{digest}", "user", user_text, timestamp, model)
+    conversation = Conversation(
+        source="magpie",
+        source_id=source_id,
+        title=user_text[:60],
+        model=model,
+        messages=[user],
+    )
+    if assistant_text:
+        conversation.messages.append(
+            Message("magpie", source_id, f"a-{digest}", "assistant", assistant_text, timestamp, model)
+        )
 
     lex = Lexicon.load_default() if lexicon_path is None else Lexicon.load(lexicon_path)
     conn = store.connect(db_path)
     try:
-        rows = conn.execute(
-            """
-            SELECT id, role, ts, text, model
-            FROM messages WHERE conversation_id = ?
-            ORDER BY COALESCE(ts, ''), rowid
-            """,
-            (conversation_id,),
-        ).fetchall()
-        messages: list[Message] = []
-        for row in rows[-40:]:
-            messages.append(
-                Message(
-                    source="magpie",
-                    source_id=source_id,
-                    message_id=str(row["id"]).rsplit(":", 1)[-1],
-                    role=str(row["role"]),
-                    text=row["text"] or "",
-                    ts=parse_iso(row["ts"]),
-                    model=row["model"],
-                )
-            )
-        known = {message.message_id for message in messages}
-        user_id = f"u-{digest}"
-        if user_id not in known:
-            messages.append(
-                Message(
-                    source="magpie",
-                    source_id=source_id,
-                    message_id=user_id,
-                    role="user",
-                    text=user_text,
-                    ts=timestamp,
-                    model=model,
-                )
-            )
-            if assistant_text:
-                messages.append(
-                    Message(
-                        source="magpie",
-                        source_id=source_id,
-                        message_id=f"a-{digest}",
-                        role="assistant",
-                        text=assistant_text,
-                        ts=timestamp,
-                        model=model,
-                    )
-                )
-        if not any(message.role == "user" for message in messages):
-            return None
-        conversation = Conversation(
-            source="magpie",
-            source_id=source_id,
-            title=user_text[:60],
-            model=model,
-            messages=messages,
+        # Serialize duplicate detection, context lookup and append across HTTP workers.
+        conn.execute("BEGIN IMMEDIATE")
+        existing = conn.execute(
+            "SELECT score, is_event, categories, flags FROM scores WHERE message_id = ?",
+            (user.key,),
+        ).fetchone()
+        if existing:
+            return {
+                "conversation_id": conversation.key,
+                "message_id": user.key,
+                "score": existing["score"],
+                "is_event": bool(existing["is_event"]),
+                "categories": json.loads(existing["categories"]),
+                "flags": json.loads(existing["flags"]),
+            }
+
+        def previous(role: str):
+            return conn.execute(
+                """
+                SELECT text, model FROM messages
+                WHERE conversation_id = ? AND role = ? AND ts <= ?
+                ORDER BY ts DESC, rowid DESC LIMIT 1
+                """,
+                (conversation.key, role, timestamp.isoformat()),
+            ).fetchone()
+
+        prev_user = previous("user")
+        prev_assistant = previous("assistant")
+        scores = _finalize(
+            conversation,
+            lex,
+            prev_user_text=prev_user["text"] if prev_user else None,
+            last_assistant_text=prev_assistant["text"] if prev_assistant else None,
+            last_assistant_model=prev_assistant["model"] if prev_assistant else None,
         )
-        scores = _finalize(conversation, lex)
-        store.save_conversation(conn, conversation, scores, lex.version)
-        score = scores.get(f"magpie:{source_id}:{user_id}")
+        store.save_conversation(conn, conversation, scores, lex.version, append=True)
+        score = scores[user.key]
         return {
             "conversation_id": conversation.key,
-            "message_id": f"magpie:{source_id}:{user_id}",
-            "score": score.score if score else 0.0,
-            "is_event": bool(score and score.is_event),
-            "categories": score.categories if score else {},
-            "flags": score.flags if score else [],
+            "message_id": user.key,
+            "score": score.score,
+            "is_event": score.is_event,
+            "categories": score.categories,
+            "flags": score.flags,
         }
     finally:
         conn.close()
@@ -295,7 +288,8 @@ def rescore(
             scores = _finalize(conversation, lex)
             if not scores:
                 continue
-            store.save_conversation(conn, conversation, scores, lex.version)
+            with conn:
+                store.save_scores(conn, scores, lex.version)
             conversations += 1
             human_messages += sum(1 for message in conversation.messages if message.role == "user")
             events += sum(1 for result in scores.values() if result.is_event)
@@ -337,19 +331,19 @@ def scan(
     paths = paths or {}
     lex = Lexicon.load_default() if lexicon_path is None else Lexicon.load(lexicon_path)
     conn = store.connect(db_path)
-    if reset:
-        store.reset_database(conn)
     run_id = store.start_scan_run(conn)
 
     counts: dict[str, SourceResult] = {source: SourceResult() for source in sources}
-    for source in sources:
+    for source, counter in counts.items():
         path_value = paths.get(source)
         if not path_value:
             print(f"[skip] {SOURCE_LABELS.get(source, source)}: no path", file=sys.stderr)
             continue
+        full_reset = reset and source in SOURCE_ORDER and max_files is None
         if isinstance(path_value, (list, tuple)):
             existing = [Path(item).expanduser() for item in path_value]
             existing = [item for item in existing if item.exists()]
+            full_reset = full_reset and len(existing) == len(path_value)
             if not existing:
                 print(
                     f"[skip] {SOURCE_LABELS.get(source, source)}: no paths found",
@@ -368,7 +362,14 @@ def scan(
                 continue
             display = str(path)
 
-        counter = counts[source]
+        # Prune only after scanning a selected file source successfully.
+        # Magpie turns have no backing log from which to recreate them.
+        stale = set()
+        if full_reset:
+            stale = {
+                row["id"]
+                for row in conn.execute("SELECT id FROM conversations WHERE source = ?", (source,))
+            }
         print(f"[scan] {SOURCE_LABELS.get(source, source)}: {display}", file=sys.stderr)
         try:
             conversations = _iter_source(source, path, max_files)
@@ -378,6 +379,7 @@ def scan(
                     if not scores:
                         continue
                     store.save_conversation(conn, conv, scores, lex.version)
+                    stale.discard(conv.key)
                     counter.conversations += 1
                     counter.human_messages += sum(1 for m in conv.messages if m.role == "user")
                     counter.assistant_messages += sum(
@@ -392,8 +394,14 @@ def scan(
                             file=sys.stderr,
                         )
                 except Exception as exc:  # one bad session should not stop the scan
+                    conn.rollback()
                     counter.errors += 1
                     print(f"[warn] {source}: {exc}", file=sys.stderr)
+            if stale and not counter.errors:
+                with conn:
+                    conn.executemany(
+                        "DELETE FROM conversations WHERE id = ?", ((key,) for key in stale)
+                    )
         except Exception as exc:
             counter.errors += 1
             print(f"[error] {SOURCE_LABELS.get(source, source)}: {exc}", file=sys.stderr)

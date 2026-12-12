@@ -92,6 +92,7 @@ rage stats --days 30 --source codex --json
 rage search "导出按钮" --all
 rage search "分镜" --days 7 --events-only
 rage search "动画做得太差" --semantic --all
+rage search "导出按钮" --semantic --events-only --limit 1 --all
 
 # 可选：接本机 embedding，建立向量索引后再用 --semantic
 export RAGE_EMBED_URL="http://127.0.0.1:11434/v1/embeddings"
@@ -105,6 +106,10 @@ rage case <id> --redact --json
 # 解释一条消息为什么被计为破防
 rage explain <消息 id 或 id 后缀>
 ```
+
+**重扫与重算。** Magpie 每次只追加新轮次，历史不会随会话变长被截断。`scan --reset` 只清理本次完整扫描的文件来源，不清空全库；Magpie 和未选来源保留。缺少指定路径、扫描报错或使用 `--max-files` 时，不清理该来源未扫描到的旧会话。仅调整词库时用 `rage rescore`，它只更新评分，保留消息和已有向量。
+
+**相似搜索。** `--events-only` 先筛事件，再按相似度排序取前 N 条。本机向量端点只接受 `127.0.0.1`、`[::1]` 或 `localhost`，不走代理、不跟随重定向。当前检索范围内如有新消息未建索引、模型不匹配或本机服务不可用，整次查询回退到本地字词匹配（`local-bigram`）；可用 `rage index` 重新建索引。向量不参与破防评分。
 
 开发时把数据库放在仓库里：
 

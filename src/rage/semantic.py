@@ -5,24 +5,24 @@ Two modes, both local:
 1. If ``RAGE_EMBED_URL`` and ``RAGE_EMBED_MODEL`` point at an OpenAI-compatible
    embedding endpoint (Ollama, Magpie's local /v1/embeddings, ...), build
    vectors with ``rage index`` and search by cosine distance.
-2. Otherwise fall back to a Chinese bigram + English word cosine. It is not a
+2. Otherwise fall back to Chinese bigram + English word coverage. It is not a
    learned embedding, but it is deterministic, dependency-free and runs over
    the local SQLite rows.
 """
 
 from __future__ import annotations
 
+import http.client
 import json
 import math
 import os
 import re
 import sqlite3
-import urllib.error
-import urllib.request
 from array import array
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
+from urllib.parse import urlsplit
 
 from .aggregate import SOURCE_LABELS
 from .text import shorten, strip_tags
@@ -144,26 +144,49 @@ def index_status(conn: sqlite3.Connection) -> dict[str, Any]:
 
 
 def _embed(texts: list[str], config: dict[str, str]) -> list[list[float]]:
-    payload = json.dumps({"model": config["model"], "input": texts}).encode("utf-8")
-    request = urllib.request.Request(
-        config["url"],
-        data=payload,
-        method="POST",
-        headers={
-            "Content-Type": "application/json",
-            **({"Authorization": f"Bearer {config['key']}"} if config["key"] else {}),
-        },
-    )
+    # Connect directly: never forward private text through a proxy or redirect.
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:
-            data = json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError) as exc:
+        url = urlsplit(config["url"])
+        port = url.port
+    except ValueError as exc:
+        raise RuntimeError("无效的本机 embedding 地址") from exc
+    if (
+        url.scheme not in {"http", "https"}
+        or url.hostname not in {"127.0.0.1", "::1", "localhost"}
+        or url.username is not None
+    ):
+        raise RuntimeError("embedding 仅允许本机 127.0.0.1、[::1] 或 localhost")
+    client = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
+    conn = client(url.hostname, port if port is not None else client.default_port, timeout=120)
+    payload = json.dumps({"model": config["model"], "input": texts}).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if config["key"]:
+        headers["Authorization"] = f"Bearer {config['key']}"
+    try:
+        path = (url.path or "/") + ("?" + url.query if url.query else "")
+        conn.request("POST", path, body=payload, headers=headers)
+        response = conn.getresponse()
+        if response.status != 200:
+            raise RuntimeError(f"embedding request failed: HTTP {response.status}")
+        data = json.loads(response.read())
+    except (OSError, http.client.HTTPException, ValueError) as exc:
         raise RuntimeError(f"embedding request failed: {exc}") from exc
-    rows = data.get("data")
-    if not isinstance(rows, list):
-        raise RuntimeError("embedding response has no data array")
-    rows = sorted(rows, key=lambda item: item.get("index", 0))
-    return [list(map(float, row["embedding"])) for row in rows]
+    finally:
+        conn.close()
+    rows = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(rows, list) or len(rows) != len(texts):
+        raise RuntimeError("embedding 返回的向量数量与请求不符")
+    try:
+        if any("index" in row for row in rows):
+            rows.sort(key=lambda item: item["index"])
+            if [row["index"] for row in rows] != list(range(len(texts))):
+                raise ValueError("invalid indices")
+        vectors = [list(map(float, row["embedding"])) for row in rows]
+        if not vectors or not vectors[0] or any(len(v) != len(vectors[0]) for v in vectors):
+            raise ValueError("invalid dimensions")
+        return vectors
+    except (KeyError, TypeError, ValueError) as exc:
+        raise RuntimeError("embedding 返回的向量格式有误") from exc
 
 
 def build_index(
@@ -273,18 +296,23 @@ def _rows(
     *,
     days: int | None,
     source: str | None,
+    events_only: bool,
+    model: str | None,
     now: datetime | None,
 ) -> list[sqlite3.Row]:
     sql = """
         SELECT m.id, m.ts, m.source, m.model, m.project, m.text,
                c.title AS conversation_title,
-               s.score, s.is_event, s.categories, s.flags
+               s.score, s.is_event, s.categories, s.flags, e.vector
         FROM messages m
         JOIN conversations c ON c.id = m.conversation_id
         LEFT JOIN scores s ON s.message_id = m.id
+        LEFT JOIN embeddings e ON e.message_id = m.id AND e.model = ?
         WHERE m.role = 'user' AND m.text IS NOT NULL AND m.text != ''
     """
-    params: list[Any] = []
+    params: list[Any] = [model]
+    if events_only:
+        sql += " AND s.is_event = 1"
     if source:
         sql += " AND m.source = ?"
         params.append(source)
@@ -301,41 +329,44 @@ def search(
     *,
     source: str | None = None,
     days: int | None = None,
+    events_only: bool = False,
     limit: int = 20,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     query = (query or "").strip()
     if not query:
         return {"query": query, "mode": "empty", "results": []}
-    rows = _rows(conn, days=days, source=source, now=now)
     config = embedding_config()
-    if config is not None:
-        status = index_status(conn)
-        if status["count"]:
-            try:
-                query_vector = _embed([query], config)[0]
-                candidates: list[tuple[Any, float]] = []
-                for row in rows:
-                    stored = conn.execute(
-                        "SELECT model, vector FROM embeddings WHERE message_id = ?",
-                        (row["id"],),
-                    ).fetchone()
-                    if not stored or stored["model"] != config["model"]:
-                        continue
-                    vector = array("f")
-                    vector.frombytes(stored["vector"])
-                    similarity = cosine_float(query_vector, vector)
-                    if similarity > 0.05:
-                        candidates.append((row, similarity))
-                candidates.sort(key=lambda item: item[1], reverse=True)
-                return {
-                    "query": query,
-                    "mode": "embedding",
-                    "model": config["model"],
-                    "results": _items(conn, candidates[:limit], query, "embedding"),
-                }
-            except RuntimeError:
-                pass  # fall back to the local bigram vector
+    rows = _rows(
+        conn,
+        days=days,
+        source=source,
+        events_only=events_only,
+        model=config["model"] if config else None,
+        now=now,
+    )
+    # Do not silently drop new turns or compare scores from different models.
+    if config and rows and all(row["vector"] for row in rows):
+        try:
+            query_vector = _embed([query], config)[0]
+            candidates: list[tuple[Any, float]] = []
+            for row in rows:
+                vector = array("f")
+                vector.frombytes(row["vector"])
+                if len(vector) != len(query_vector):
+                    raise ValueError("embedding dimension mismatch")
+                similarity = cosine_float(query_vector, vector)
+                if similarity > 0.05:
+                    candidates.append((row, similarity))
+            candidates.sort(key=lambda item: item[1], reverse=True)
+            return {
+                "query": query,
+                "mode": "embedding",
+                "model": config["model"],
+                "results": _items(conn, candidates[:limit], query, "embedding"),
+            }
+        except (RuntimeError, ValueError):
+            pass  # fall back to local token coverage
     query_vector = vectorize(query)
     bigrams = cjk_bigrams(query_vector)
     candidates = []

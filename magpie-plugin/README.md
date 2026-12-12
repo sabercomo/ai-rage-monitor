@@ -54,10 +54,11 @@ Magpie 要求 hooks 必须导出 `onRequest`，所以文件里保留一个直通
 - 子代理请求默认跳过；需要时在插件 Options 里设 `{"includeSubagents": true}`。
 - 只在本机 `127.0.0.1` 上发送；不写 Magpie 日志，不上传。
 - 5 分钟内相同轮次去重。
+- 核心按轮追加，保留完整会话；日志重扫（包括 `reset: true`）不清除已入库的 Magpie 历史。
 
 ## 本地语义搜索
 
-没有 embedding 时，`rage_search semantic=true` 用中英文字面 bigram 余弦，完全本地、无依赖。要真正的向量检索，把本机 OpenAI 兼容 embedding 端点接上：
+没有 embedding 时，`rage_search semantic=true` 按中文相邻字对和英文单词的覆盖率排序。`events_only=true` 先筛破防事件，再排序取前 N 条。要使用向量检索，把本机 OpenAI 兼容 embedding 端点接上：
 
 ```bash
 # Ollama 示例
@@ -66,7 +67,7 @@ export RAGE_EMBED_MODEL="nomic-embed-text"
 rage index
 ```
 
-也可以指向 Magpie 本机的 `/v1/embeddings`（如果已配置 embedding 模型）。建索引后，Daemon 的 `/api/search?semantic=1`、MCP 的 `rage_search semantic=true` 和插件工具都会走向量；没有索引则自动回退 bigram。
+也可以指向 Magpie 本机的 `/v1/embeddings`（需使用本地模型）。只允许 `127.0.0.1`、`[::1]` 或 `localhost`。Daemon、MCP 和插件共用搜索逻辑：筛选范围内的消息均有当前模型的向量时走向量检索，否则回退到本地字词匹配，避免漏掉新消息。
 
 ## 选项
 
