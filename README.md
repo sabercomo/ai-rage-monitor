@@ -115,7 +115,7 @@ Windows 默认数据库为 `%LOCALAPPDATA%\AIRageMonitor\rage.sqlite`。
 - **MCP**：`rage-mcp`，工具 `rage_summary / rage_search / rage_case / rage_leaderboard / rage_explain / rage_status / rage_scan`。
 - **Claude Code**：[integrations/claude-code](integrations/claude-code)，`/rage` + `rage-monitor` skill。
 - **Codex**：[integrations/codex/rage-monitor/SKILL.md](integrations/codex/rage-monitor/SKILL.md)。
-- **本地面板服务**：`rage serve`，127.0.0.1 + token，提供 `/compact`、`/report`、JSON API 和 SSE。
+- **本地面板服务**：`rage serve`，127.0.0.1 + token，提供 `/compact`、`/report`（整活版，默认）、`/report?style=simple`（简洁版）、JSON API 和 SSE。两套报告共用同一份真实数据和指标。
 - **macOS**：[apps/macos](apps/macos)，Swift 菜单栏 App，`swift build` / `./build_app.sh`。
 - **Windows**：[apps/windows](apps/windows)，Tauri 2 托盘 App（待 Windows 实机编译）。
 - **Magpie**：[magpie-plugin](magpie-plugin)，侧栏快照 + `rage_*` 工具 + 实时 hooks；本地相似/可选 embedding 搜索。
@@ -130,7 +130,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 cd magpie-plugin && npm test
 ```
 
-Python 测试包括词库/评分回归、五个解析器 fixture（Claude Code、Codex、Antigravity、Claude.ai、ChatGPT）、MCP、实时 ingest 和本地/向量检索；Magpie 测试覆盖四种请求/回复形状的消息提取和侧栏快照。
+Python 测试包括词库/评分回归、五个解析器 fixture（Claude Code、Codex、Antigravity、Claude.ai、ChatGPT）、MCP、实时 ingest、报告摘要和本地/向量检索；Magpie 测试覆盖四种请求/回复形状的消息提取和侧栏快照。
 
 ## 已知限制
 
@@ -142,7 +142,7 @@ Python 测试包括词库/评分回归、五个解析器 fixture（Claude Code�
 
 ## 后续
 
-Windows 实机编译、真实 Magpie 安装验证、macOS 原生交互回归、整活版真实数据 dashboard、`rage label` 校准、macOS 签名/公证与 Windows 安装包。架构和阶段见 [形态方案.md](形态方案.md)，当前进度和未验证项见 [HANDOFF.md](HANDOFF.md)。
+Windows 实机编译、macOS 原生交互回归、两套报告真人视觉签收、真实本地 embedding 索引、`rage label` 校准、macOS 签名/公证与 Windows 安装包。架构和阶段见 [形态方案.md](形态方案.md)，当前进度和未验证项见 [HANDOFF.md](HANDOFF.md)。
 
 ## License
 

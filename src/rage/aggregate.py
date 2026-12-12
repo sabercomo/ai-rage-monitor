@@ -58,6 +58,20 @@ def _case_excerpt(text: str, matches: dict[str, list[str]], limit: int = 220) ->
     return shorten(text, limit)
 
 
+def _case_match_terms(matches: dict[str, list[str]], limit: int = 12) -> list[str]:
+    terms: list[str] = []
+    for values in matches.values():
+        for term in values:
+            if not term or term == "ALL_CAPS" or term.startswith("similarity:"):
+                continue
+            if len(term) < 2 or term in terms:
+                continue
+            terms.append(term)
+            if len(terms) >= limit:
+                return terms
+    return terms
+
+
 def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
     data = dict(row)
     data["dt"] = parse_iso(data.get("ts"))
@@ -89,7 +103,7 @@ def summary(
     labels = labels or {}
     sql = """
         SELECT m.id, m.ts, m.week_start, m.model, m.source, m.text,
-               m.prev_assistant_text, m.prev_assistant_model,
+               m.conversation_id, m.prev_assistant_text, m.prev_assistant_model,
                c.title AS conversation_title, c.project,
                s.score, s.raw, s.is_event, s.categories, s.matches, s.flags,
                s.prev_assistant_apology, s.prev_assistant_defensive
@@ -110,6 +124,56 @@ def summary(
         period_rows = [row for row in rows if row["dt"] is not None and row["dt"] >= cutoff]
     else:
         period_rows = rows
+
+    period_start = min((row["ts"] for row in period_rows if row.get("ts")), default=None)
+    period_end = max((row["ts"] for row in period_rows if row.get("ts")), default=None)
+    human_conversations = len(
+        {row.get("conversation_id") for row in period_rows if row.get("conversation_id")}
+    )
+
+    period_category_counts: Counter[str] = Counter()
+    for row in period_rows:
+        for key in row["categories_dict"]:
+            period_category_counts[key] += 1
+
+    previous: dict[str, Any] | None = None
+    if days is not None:
+        current_cutoff = now - timedelta(days=days)
+        previous_cutoff = now - timedelta(days=days * 2)
+        previous_rows = [
+            row
+            for row in rows
+            if row["dt"] is not None and previous_cutoff <= row["dt"] < current_cutoff
+        ]
+        previous_events = sum(1 for row in previous_rows if row.get("is_event"))
+        previous_categories: Counter[str] = Counter()
+        for row in previous_rows:
+            for key in row["categories_dict"]:
+                previous_categories[key] += 1
+        previous = {
+            "human_messages": len(previous_rows),
+            "events": previous_events,
+            "rate": _rate(previous_events, len(previous_rows)),
+            "category_counts": dict(previous_categories),
+            "apology": sum(
+                1
+                for row in previous_rows
+                if row.get("prev_assistant_apology") or row.get("prev_assistant_defensive")
+            ),
+        }
+
+    heatmap = [[0 for _ in range(24)] for _ in range(7)]
+    for row in period_rows:
+        if row["dt"] is None or not row.get("is_event"):
+            continue
+        local = row["dt"].astimezone()
+        heatmap[local.weekday()][local.hour] += 1
+    heat_peak: dict[str, int] | None = None
+    for weekday in range(7):
+        for hour in range(24):
+            count = heatmap[weekday][hour]
+            if count and (heat_peak is None or count > heat_peak["count"]):
+                heat_peak = {"weekday": weekday, "hour": hour, "count": count}
 
     # Weekly series uses all available history, so the index is personal.
     weekly_map: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "events": 0})
@@ -135,6 +199,16 @@ def summary(
     latest_week_row = next((week for week in weekly if week["week_start"] == latest_week), None)
     latest_rate = latest_week_row["rate"] if latest_week_row else 0.0
     baseline = statistics.median([week["rate"] for week in valid_weeks]) if valid_weeks else 0.0
+    period_valid_weeks = [
+        week
+        for week in weekly
+        if week["week_start"] in period_weeks and week["human_messages"] >= 5
+    ]
+    worst_week = (
+        max(period_valid_weeks, key=lambda week: (week["rate"], week["events"]))
+        if period_valid_weeks
+        else None
+    )
 
     if len(valid_weeks) >= 4:
         index = 100.0 * sum(1 for week in valid_weeks if week["rate"] <= latest_rate) / len(valid_weeks)
@@ -145,6 +219,16 @@ def summary(
 
     total = len(period_rows)
     events = sum(1 for row in period_rows if row.get("is_event"))
+
+    first_seen_map: dict[str, str] = {}
+    for row in rows:
+        if not row.get("ts"):
+            continue
+        source_label = SOURCE_LABELS.get(row.get("source"), row.get("source"))
+        model = row.get("model") or f"未记录（{source_label}）"
+        seen = first_seen_map.get(model)
+        if seen is None or row["ts"] < seen:
+            first_seen_map[model] = row["ts"]
 
     model_map: dict[str, dict[str, Any]] = {}
     for row in period_rows:
@@ -181,6 +265,7 @@ def summary(
                 "ci_high": high,
                 "trigger": labels.get(trigger_key[0][0], trigger_key[0][0]) if trigger_key else None,
                 "min_met": entry["messages"] >= min_model_n,
+                "first_seen": first_seen_map.get(entry["model"]),
             }
         )
     models.sort(key=lambda item: (item["rate"], item["messages"]), reverse=True)
@@ -239,6 +324,7 @@ def summary(
                 "flags": row.get("flags_list") or [],
                 "text": row.get("text"),
                 "excerpt": _case_excerpt(row.get("text") or "", row.get("matches_dict") or {}),
+                "match_terms": _case_match_terms(row.get("matches_dict") or {}),
                 "conversation_title": row.get("conversation_title"),
                 "project": row.get("project"),
                 "prev_assistant_text": shorten(row.get("prev_assistant_text"), 320),
@@ -267,9 +353,17 @@ def summary(
         "period_days": days,
         "period_label": "全部" if days is None else f"最近 {days} 天",
         "source": source,
+        "period_start": period_start,
+        "period_end": period_end,
         "human_messages": total,
+        "human_conversations": human_conversations,
         "events": events,
         "rate": _rate(events, total),
+        "category_counts": dict(period_category_counts),
+        "previous": previous,
+        "heatmap": heatmap,
+        "heat_peak": heat_peak,
+        "worst_week": worst_week,
         "index": round(index, 1),
         "index_mode": index_mode,
         "latest_week": latest_week,

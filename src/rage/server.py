@@ -31,7 +31,9 @@ RUNTIME_NAME = "runtime.json"
 VERSION = "0.1.0"
 STATIC_FILES = {
     "/static/report.css": ("report.css", "text/css; charset=utf-8"),
+    "/static/report-common.js": ("report-common.js", "text/javascript; charset=utf-8"),
     "/static/report.js": ("report.js", "text/javascript; charset=utf-8"),
+    "/static/report-simple.js": ("report-simple.js", "text/javascript; charset=utf-8"),
     "/static/compact.js": ("compact.js", "text/javascript; charset=utf-8"),
     "/static/vendor/tailwindcss.js": (
         "vendor/tailwindcss.js",
@@ -246,7 +248,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True, "version": VERSION})
             return
         if path in {"/", "/report"}:
-            self._serve_file("report.html", "text/html; charset=utf-8")
+            style = self._query().get("style")
+            filename = "report-simple.html" if style == "simple" else "report.html"
+            self._serve_file(filename, "text/html; charset=utf-8")
+            return
+        if path in {"/report/simple", "/simple"}:
+            self._serve_file("report-simple.html", "text/html; charset=utf-8")
             return
         if path == "/compact":
             self._serve_file("compact.html", "text/html; charset=utf-8")
@@ -522,6 +529,10 @@ def serve(
 ) -> None:
     db_path = Path(db_path).expanduser() if db_path else store.default_db_path()
     db_path.parent.mkdir(parents=True, exist_ok=True)
+    # Create the schema before accepting requests: two first requests racing on a
+    # fresh database would otherwise hit "database is locked".
+    bootstrap = store.connect(db_path)
+    bootstrap.close()
     token = secrets.token_urlsafe(24)
     httpd = RageHTTPServer(("127.0.0.1", port), Handler, db_path=db_path, token=token)
     actual_port = httpd.server_address[1]

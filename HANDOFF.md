@@ -1,6 +1,6 @@
 # HANDOFF · AI Rage Monitor
 
-**日期：2026-12-12** · **状态：P0 完成；MCP、Claude Code / Codex / Antigravity 接入、macOS 壳、Magpie 插件 / hooks / 本地相似搜索已完成并装进本机 Magpie；Windows Tauri 壳已写但未在 Windows 编译。**
+**日期：2026-12-12** · **状态：P0 完成；两套真实数据报告页（整活版 / 简洁版）已完成；MCP、Claude Code / Codex / Antigravity 接入、macOS 壳、Magpie 插件 / hooks / 本地相似搜索已完成并装进本机 Magpie；Windows Tauri 壳已写但未在 Windows 编译。**
 
 **私有仓库：** https://github.com/sabercomo/ai-rage-monitor （private，main 已推送）
 
@@ -14,7 +14,7 @@
 - 视觉两套，用户已确认：
   - **整活版（默认）**：[mockups/index.html](mockups/index.html)
   - **简洁版**：[mockups/simple.html](mockups/simple.html)
-  - 设置里切换；两套共用同一份数据与指标。
+  - 桌面壳的「界面风格」菜单切换；网页用 `/report?style=fun`（默认）或 `/report?style=simple`；两套共用同一份数据与指标。
 - 桌面形态（用户已确认）：
   - **macOS：Swift/AppKit + WKWebView**；菜单栏 icon + popover，固定后用 `NSPanel`（所有 Space）。
   - **Windows：Tauri 2 + WebView2**；右下角系统托盘，`tray-icon` + `positioner` 贴任务栏，固定后 Topmost（当前虚拟桌面）。
@@ -41,8 +41,8 @@ src/rage/
   mcp_server.py                # rage-mcp：stdio JSON-RPC
   data/lexicon_zh.json         # 中文词库 v0.2
   ingest/{claude_code,codex,antigravity,claude_ai,chatgpt}.py
-  web/                         # compact.html/js、report.html/css/js、vendor/tailwindcss.js
-tests/                         # 53 个 Python 测试（评分、五解析器 fixture、MCP、ingest、语义）
+  web/                         # compact.html/js、report.html（整活）、report-simple.html（简洁）、report-common.js、report.js、report-simple.js、vendor/tailwindcss.js
+tests/                         # 59 个 Python 测试（当前工作树；含并行会话尚未提交的 serve 配置测试）
 tools/                         # build_web.py、make_tray_icons.py、serve_dev.sh
 integrations/claude-code/      # Claude Code 插件：.mcp.json、/rage、skill
 integrations/codex/            # Codex skill
@@ -144,11 +144,14 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 ### 5.3 本地 daemon（`rage serve`）
 
-- 只绑 `127.0.0.1`；随机端口；token 写 `runtime.json`（0600）；`RAGE_DB` 决定目录。
-- 页面：`/compact`（从已确认的 menubar 样稿抽取，400px 面板）、`/report`（简洁版真实数据报告）。
+- 默认绑 `127.0.0.1`；随机端口；token 写 `runtime.json`（0600）；`RAGE_DB` 决定目录。
+- 页面：`/compact`（从已确认的 menubar 样稿抽取，400px 面板）、`/report`（整活版真实数据报告）、`/report?style=simple`（简洁版真实数据报告）。
+- 两套报告都读同一份 `/api/summary`：整活版用 `report.js` + 内联设计令牌，简洁版用 `report-simple.js` + vendored Tailwind；共用 `report-common.js`。默认 90 天，`?period=all` 可切全量。页面内不另放风格开关，切换走桌面壳或查询参数，和确认稿一致。
+- 为报告新增的摘要字段：`human_conversations`、`period_start/end`、`category_counts`、`previous`（等长上期对比）、`heatmap` 7×24、`heat_peak`、`worst_week`、`top_cases.match_terms`、模型 `first_seen`。
 - API：`/api/summary`、`/api/status`、`/api/search`、`/api/case`、`/api/explain`、`/api/scan`、`/api/ingest`、`/api/index`；SSE `/events`。
 - `/api/summary` 的 compact 额外给 `today_events`、`last_hour_events`、`sparkline`、`delta_rate`、`latest_case`。
 - `tools/build_web.py` 从 `mockups/menubar.html` 重新生成 compact 模板；改样稿后要重跑。
+- Docker：`deploy/docker/` 提供 Dockerfile / compose / README；`rage serve` 支持 `--host` + `RAGE_TOKEN`，`RAGE_DB` 现在 CLI 也生效；Magpie 插件支持 `RAGE_API_URL` + `RAGE_API_TOKEN` 跨容器访问。镜像构建 / 容器实跑未验证（本机 Docker daemon 未运行）。
 
 ### 5.4 macOS
 
@@ -194,9 +197,9 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 ## 6. 验证状态
 
-- Python：53 tests OK；五个解析器 fixture（含 Antigravity protobuf）；评分回归；MCP；ingest 会话上下文/去重；bigram 与 embedding 检索。
-- Node/Magpie：10 tests OK；语法检查通过。
-- 页面：Chrome headless 截图验证 400px compact、1280px report、380px Magpie page。截图中包含真实对话片段，只作本地验证，不要提交到仓库。
+- Python：当前工作树 59 tests OK（本任务新增 2 个报告摘要测试；另有并行会话尚未提交的 serve 配置测试）；五个解析器 fixture（含 Antigravity protobuf）；评分回归；MCP；ingest 会话上下文/去重；bigram 与 embedding 检索。
+- Node/Magpie：12 tests OK（新增远程 daemon 配置与 API 测试）；语法检查通过。
+- 页面：Chrome / Playwright 在真实 DB 上验证两套报告（1440px 桌面、390px 手机）：数据、图表、热力、案发现场、弹窗、弹幕/冷静/打码、趋势表、简洁版明暗主题均可用；无 console error、无外网请求、无横向溢出。400px compact 和 380px Magpie page 也已截图。截图中包含真实对话片段，只作本地验证，不要提交到仓库。
 - macOS：build + 启动 + daemon 请求验证；未做原生 UI 截图。
 - Windows：未编译。
 - Magpie：路径插件已装并 on；5 个工具、页面、async hook 均加载；页快照写真实数据；真实网关请求的 user+assistant 已成功 ingest；tool_result / harness 过滤后不再污染；页面已在真实 Magpie 侧栏显示（94 分，来源含 Antigravity）。
@@ -206,11 +209,12 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 1. Windows 实机 `cargo tauri build`，修 API/配置兼容。
 2. macOS 原生交互（popover 位置、NSPanel 跨 Space、登录启动、状态栏图标在深浅色菜单栏的可见性）。
-3. 完整报告和整活版 dashboard 的真实数据视觉打磨；当前 `/report` 是简洁版。
+3. 两套报告页的真人视觉签收（自动截图和交互验证已过，尚未由用户逐屏确认）。
 4. `rage label` 校准模式；把 top case 里的私人吐槽与对 AI 的不满分开。
 5. 打包：macOS 签名/公证/Homebrew；Windows Authenticode + NSIS/MSI + WebView2；Python sidecar。
 6. 语义索引接真实的本地 embedding（Ollama / Magpie `/v1/embeddings`），不要用云端。
 7. Antigravity 助手正文不可得；该来源的转移率暂时空着。
+8. Docker 镜像构建 / 容器实跑；本机 Docker daemon 未运行，目前只校验了 compose 配置。
 
 ---
 
@@ -233,4 +237,4 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 1. 读本文件 + `形态方案.md`。
 2. 跑 `python3 -m compileall -q src tests` 和 `PYTHONPATH=src python3 -m unittest discover -s tests`；`cd magpie-plugin && npm test`。
 3. `rage scan --reset` 重扫并确认数字；如果要看页面，`rage serve --db .data/rage.sqlite`，从 `runtime.json` 取 token。
-4. 按上面「未验证/待办」顺序推进，优先 Windows 实机编译和真实 Magpie 安装验证。
+4. 按上面「未验证/待办」顺序推进，优先 Windows 实机编译、macOS 原生交互、两套报告真人签收和真实本地 embedding。
