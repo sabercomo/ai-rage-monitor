@@ -39,10 +39,10 @@ src/rage/
   semantic.py                  # 本地 bigram 相似度 + 可选 OpenAI 兼容 embedding 索引
   server.py                    # rage serve：127.0.0.1 + token + runtime.json + HTTP/SSE
   mcp_server.py                # rage-mcp：stdio JSON-RPC
-  data/lexicon_zh.json         # 中文词库 v0.2
+  data/lexicon_zh.json         # 中文词库 v0.3
   ingest/{claude_code,codex,antigravity,claude_ai,chatgpt}.py
   web/                         # compact.html/js、report.html（整活）、report-simple.html（简洁）、report-common.js、report.js、report-simple.js、vendor/tailwindcss.js
-tests/                         # 59 个 Python 测试（当前工作树；含并行会话尚未提交的 serve 配置测试）
+tests/                         # 62 个 Python 测试（当前工作树；含并行会话尚未提交的 serve 配置测试）
 tools/                         # build_web.py、make_tray_icons.py、serve_dev.sh
 integrations/claude-code/      # Claude Code 插件：.mcp.json、/rage、skill
 integrations/codex/            # Codex skill
@@ -70,35 +70,36 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 ## 3. 最后一次真实扫描（2026-12-12）
 
-**453 会话 / 3,433 用户消息 / 180 次破防（5.2/100），扫描 8–9 秒。**
-（默认库 `~/Library/Application Support/AIRageMonitor/rage.sqlite`；`.data` 开发库为 453 / 3,434 / 180，差异来自期间新增的 Codex 会话。）
+**455 会话 / 3,471 用户消息 / 187 次破防（5.4/100），扫描 8–9 秒。**
+（默认库 `~/Library/Application Support/AIRageMonitor/rage.sqlite`；`.data` 开发库仍是旧快照，未随这次增量重算更新。）
 
 | 来源 | 会话 | 用户消息 | 事件 |
 |---|---:|---:|---:|
-| Claude Code | 300 | 1,932 | 86 |
-| Codex | 38 | 705 | 70 |
+| Claude Code | 301 | 1,950 | 87 |
+| Codex | 38 | 720 | 76 |
 | Antigravity | 22 | 266 | 9 |
 | Claude.ai | 93 | 530 | 15 |
+| Magpie | 1 | 5 | 0 |
 
-本周（2026-12-07）：9.7/100，指数 94/100（历史百分位），基线 3.5/100，31 个样本周。
+本周（2026-12-07）：10.1/100，指数 97/100（历史百分位），基线 3.5/100，31 个样本周。
 
 模型榜（必须和 n、95% 区间一起看）：
 
 | # | 模型 | n | 每百条 | 95% 区间 | 触发 |
 |---|---|---:|---:|---|---|
-| 01 | gpt-6.2-sol | 652 | 10.3 | 8.2–12.8 | 标点 / 音量 |
+| 01 | gpt-6.2-sol | 667 | 10.9 | 8.8–13.5 | 标点 / 音量 |
 | 02 | deepseek-v4.1-flash-sg | 62 | 9.7 | 4.5–19.5 | 标点 / 音量 |
 | 03 | claude-opus-5-5 | 981 | 4.9 | 3.7–6.4 | 返工指令 |
 | 04 | claude-sonnet-5-5 | 66 | 4.5 | 1.6–12.5 | 无语 / 失望 |
-| 05 | deepseek-v4.1-flash | 272 | 4.4 | 2.5–7.6 | 质疑 / 反问 |
+| 05 | deepseek-v4.1-flash | 290 | 4.5 | 2.6–7.5 | 质疑 / 反问 |
 | 06 | claude-opus-4-6 | 50 | 4.0 | 1.1–13.5 | 质疑 / 反问 |
 | 09 | gemini-3.5-flash-lite | 225 | 2.7 | 1.2–5.7 | 重复 / 复读 |
 
-- 气从哪儿来：标点 34.4%、质疑 29.3%、返工 22.6%、脏话 9.6%、无语 3.0%、重复 1.1%。
-- 「AI 防御/认错后的下一轮」：5.3/100 vs 基线 5.4/100 · **-3%**（n=152）。样稿里的 +41% 是虚构，不要照抄。
+- 气从哪儿来：标点 35.0%、质疑 28.6%、返工 21.5%、脏话 10.1%、无语 3.0%、重复 1.7%。
+- 「AI 防御/认错后的下一轮」：5.9/100 vs 基线 5.4/100 · **+9%**（n=153）。样稿里的 +41% 是虚构，不要照抄。
 - 长消息只信 profanity 之后，**已无 >1200 字的破防事件**；top cases 不再是粘贴/小说。
 
-**仍在 top 的真实案例**：第 1 名是 Claude.ai 里对硕导的私人吐槽（用户确实在生气，但不是冲 AI）；第 2 名 WorkBuddy 同步；第 3 名分镜返工。第 1 名是否算「对 AI 破防」是产品口径问题，暂保留。
+**仍在 top 的真实案例**：第 1 名是 Claude.ai 里对硕导的私人吐槽（用户确实在生气，但不是冲 AI）；第 2 名 Mac/Windows 同步；第 3 名就是本轮截图里的面板权限爆粗，已按词库 0.3 计为 0.97。第 1 名是否算「对 AI 破防」是产品口径问题，暂保留。
 
 ---
 
@@ -118,7 +119,8 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 - **Claude Code 注入**：auto-mode 提示、`Background (from the session…)`、`Task (from the session…)` 等 agent 间提示不再计入用户消息。
 - 单独「算了」「？？？」不构成事件；同类多词（「你赢了」+「我自己写」）加权；**4 个以上连续感叹号**单独出现算事件。
 - 新增用户点名的压力话术：`你读没读过 AGENTS.md`、`你没读 design.md`、`你都没读文件`、`都是你…没读`、`你行不行`、`你是故意的吧`、`你在逗我吗`、`答非所问`、`听不懂人话`、`浪费我时间`、`气笑了`、`血压上来了`、`拳头硬了`、`什么鬼`、`离谱`、`回炉重造`、`没脑子`、`你瞎了吗/聋了吗`，以及英文 `did you even read`、`you're not listening`、`i already told you`。
-- 评分阈值仍为 `score >= 0.5`；词库版本 0.2，评分版本 0.2。
+- 词库 v0.3 新增直接骂 AI 的短语：`你tm`、`你tmd`、`你他妈`、`你是猪`、`猪脑子`、`蠢猪`、`笨猪`、`有什么毛病`、`你有毛病`、`有病吧`、`你是不是有病`、`脑子有病`，按辱骂计；`你管那么多`、`自以为是`、`你以为我想不到`归质疑，单独仍是轻度信号，和截图里的问号/感叹号或其他信号一起才成事件。
+- 评分阈值仍为 `score >= 0.5`；词库版本 0.3，评分版本 0.2。
 
 **仍存在的局限**：关键词规则不理解反讽/压抑抱怨；创意写作过滤是启发式；私人吐槽会被算进破防。后续应做 `rage label` 校准而不是继续放宽全局词表。
 
@@ -197,13 +199,14 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 ## 6. 验证状态
 
-- Python：当前工作树 59 tests OK（本任务新增 2 个报告摘要测试；另有并行会话尚未提交的 serve 配置测试）；五个解析器 fixture（含 Antigravity protobuf）；评分回归；MCP；ingest 会话上下文/去重；bigram 与 embedding 检索。
+- Python：当前工作树 62 tests OK（本任务新增报告摘要与词库测试；另有并行会话尚未提交的 serve 配置测试）；五个解析器 fixture（含 Antigravity protobuf）；评分回归；MCP；ingest 会话上下文/去重；bigram 与 embedding 检索。
 - Node/Magpie：12 tests OK（新增远程 daemon 配置与 API 测试）；语法检查通过。
 - 页面：Chrome / Playwright 在真实 DB 上验证两套报告（1440px 桌面、390px 手机）：数据、图表、热力、案发现场、弹窗、弹幕/冷静/打码、趋势表、简洁版明暗主题均可用；无 console error、无外网请求、无横向溢出。400px compact 和 380px Magpie page 也已截图。截图中包含真实对话片段，只作本地验证，不要提交到仓库。
 - macOS：build + 启动 + daemon 请求验证；未做原生 UI 截图。
 - Windows：未编译。
 - Magpie：路径插件已装并 on；5 个工具、页面、async hook 均加载；页快照写真实数据；真实网关请求的 user+assistant 已成功 ingest；tool_result / harness 过滤后不再污染；页面已在真实 Magpie 侧栏显示（94 分，来源含 Antigravity）。
-- 真实扫描：8–9 秒；默认库 453 / 3,433 / 180（`.data` 开发库 453 / 3,434 / 180）。
+- 真实扫描：8–9 秒；默认库 455 / 3,471 / 187（`.data` 开发库未随这次增量重算更新）。
+- 词库 0.3 真实库重算：重扫前 3,438 条用户消息 / 178 个事件，旧/新词库对比新增 0 个事件（新词只出现在创意写作、整条跳过）；增量重扫后 3,471 / 187，增量来自期间新消息。截图示例「你tm 是猪」0.94、「有什么毛病」0.80、「你管那么多…傻逼」0.97、「谁让你替我做决定」0.87，均已入库并计为事件。
 
 **未验证/待办**：
 

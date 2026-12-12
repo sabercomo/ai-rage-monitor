@@ -199,6 +199,30 @@ class ScoringTests(unittest.TestCase):
         self.assertFalse(apology)
         self.assertTrue(defensive)
 
+    def test_furious_insult_phrases_fire(self):
+        for text in (
+            "你tm 是猪",
+            "？？？？？？ 而不是把明细开放给整个 Wi-Fi。你tm 是猪",
+            "有什么毛病",
+            "你管那么多？？？？ 自以为是，你以为我想不到？傻逼！！！！！！",
+            "谁让你替我做决定！！！！！！",
+        ):
+            with self.subTest(text=text):
+                result = self.lex.score(text)
+                self.assertTrue(result.is_event, result.categories)
+
+
+    def test_technical_whats_wrong_is_not_profanity(self):
+        for text in ("这个接口有什么毛病", "这段代码有什么毛病，帮我看看", "我的车有什么毛病"):
+            with self.subTest(text=text):
+                self.assertFalse(self.lex.score(text).is_event)
+
+    def test_contextual_retorts_need_support(self):
+        for text in ("你管那么多", "自以为是", "你以为我想不到"):
+            with self.subTest(text=text):
+                self.assertFalse(self.lex.score(text).is_event)
+        self.assertTrue(self.lex.score("你管那么多？？？？").is_event)
+
 
 if __name__ == "__main__":
     unittest.main()
