@@ -450,15 +450,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def _scan(self) -> None:
         payload = self._read_json()
-        sources = str(payload.get("sources") or "claude_code,codex")
+        sources = str(payload.get("sources") or "claude_code,codex,antigravity")
         sources_list = [item.strip() for item in sources.split(",") if item.strip()]
         paths: dict[str, Any] = {}
         defaults = {
             "claude_code": Path.home() / ".claude" / "projects",
             "codex": Path.home() / ".codex",
+            "antigravity": pipeline.default_antigravity_roots(),
         }
         for source in sources_list:
             value = payload.get(source) or payload.get(f"{source}_path")
+            if source == "antigravity" and payload.get("antigravity_root"):
+                value = payload.get("antigravity_root")
             if value:
                 paths[source] = Path(str(value)).expanduser()
             elif source in defaults:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import sys
 from dataclasses import asdict, dataclass
@@ -9,19 +10,43 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import store
-from .ingest import chatgpt, claude_ai, claude_code, codex
+from .ingest import antigravity, chatgpt, claude_ai, claude_code, codex
 from .lexicon import Lexicon, ScoreResult
 from .models import Conversation, Message
 from .text import parse_iso, strip_tags
 
-SOURCE_ORDER = ("claude_code", "codex", "claude_ai", "chatgpt")
+SOURCE_ORDER = ("claude_code", "codex", "antigravity", "claude_ai", "chatgpt")
 SOURCE_LABELS = {
     "claude_code": "Claude Code",
     "codex": "Codex",
+    "antigravity": "Antigravity",
     "claude_ai": "Claude.ai",
     "chatgpt": "ChatGPT",
     "magpie": "Magpie",
 }
+
+
+def default_antigravity_roots() -> list[Path]:
+    home = Path.home()
+    roots = [
+        home / ".gemini" / "antigravity",
+        home / ".gemini" / "antigravity-cli",
+        home / "Library" / "Application Support" / "orca" / "agy-sessions",
+    ]
+    if os.name == "nt":
+        local = Path(os.environ.get("LOCALAPPDATA", home / "AppData" / "Local"))
+        roots.extend(
+            [
+                home / ".gemini" / "antigravity",
+                home / ".gemini" / "antigravity-cli",
+                local / "orca" / "agy-sessions",
+            ]
+        )
+    seen: list[Path] = []
+    for root in roots:
+        if root.exists() and root not in seen:
+            seen.append(root)
+    return seen
 
 
 @dataclass
@@ -182,7 +207,11 @@ def ingest_turn(
         conn.close()
 
 
-def _iter_source(source: str, path: Path, max_files: int | None) -> Iterable[Conversation]:
+def _iter_source(
+    source: str,
+    path: Path | list[Path],
+    max_files: int | None,
+) -> Iterable[Conversation]:
     if source == "claude_code":
         return claude_code.iter_conversations(path, max_files=max_files)
     if source == "codex":
@@ -191,6 +220,13 @@ def _iter_source(source: str, path: Path, max_files: int | None) -> Iterable[Con
         return claude_ai.iter_conversations(path, max_files=max_files)
     if source == "chatgpt":
         return chatgpt.iter_conversations(path, max_files=max_files)
+    if source == "antigravity":
+        roots = path if isinstance(path, (list, tuple)) else [path]
+        return (
+            conversation
+            for root in roots
+            for conversation in antigravity.iter_conversations(root, max_files=max_files)
+        )
     return ()
 
 
@@ -198,7 +234,7 @@ def scan(
     db_path: str | Path,
     *,
     sources: Iterable[str] = SOURCE_ORDER,
-    paths: dict[str, str | Path] | None = None,
+    paths: dict[str, str | Path | list[Path]] | None = None,
     max_files: int | None = None,
     reset: bool = False,
     lexicon_path: str | Path | None = None,
@@ -216,13 +252,29 @@ def scan(
         if not path_value:
             print(f"[skip] {SOURCE_LABELS.get(source, source)}: no path", file=sys.stderr)
             continue
-        path = Path(path_value).expanduser()
-        if not path.exists():
-            print(f"[skip] {SOURCE_LABELS.get(source, source)}: {path} not found", file=sys.stderr)
-            continue
+        if isinstance(path_value, (list, tuple)):
+            existing = [Path(item).expanduser() for item in path_value]
+            existing = [item for item in existing if item.exists()]
+            if not existing:
+                print(
+                    f"[skip] {SOURCE_LABELS.get(source, source)}: no paths found",
+                    file=sys.stderr,
+                )
+                continue
+            path = existing if len(existing) > 1 else existing[0]
+            display = ", ".join(str(item) for item in existing)
+        else:
+            path = Path(path_value).expanduser()
+            if not path.exists():
+                print(
+                    f"[skip] {SOURCE_LABELS.get(source, source)}: {path} not found",
+                    file=sys.stderr,
+                )
+                continue
+            display = str(path)
 
         counter = counts[source]
-        print(f"[scan] {SOURCE_LABELS.get(source, source)}: {path}", file=sys.stderr)
+        print(f"[scan] {SOURCE_LABELS.get(source, source)}: {display}", file=sys.stderr)
         try:
             conversations = _iter_source(source, path, max_files)
             for conv in conversations:

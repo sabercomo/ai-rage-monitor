@@ -162,7 +162,7 @@ def tool_status(args: dict[str, Any]) -> dict[str, Any]:
 def tool_scan(args: dict[str, Any]) -> dict[str, Any]:
     sources = [
         source.strip()
-        for source in str(args.get("sources") or "claude_code,codex").split(",")
+        for source in str(args.get("sources") or "claude_code,codex,antigravity").split(",")
         if source.strip()
     ]
     paths: dict[str, Any] = {}
@@ -175,6 +175,8 @@ def tool_scan(args: dict[str, Any]) -> dict[str, Any]:
     for source, value in mapping.items():
         if value:
             paths[source] = Path(str(value)).expanduser()
+    if "antigravity" in sources and "antigravity" not in paths:
+        paths["antigravity"] = pipeline.default_antigravity_roots()
     return pipeline.scan(
         _default_db_path(),
         sources=sources,
@@ -196,7 +198,7 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "period": {"type": "string", "description": "7d / 30d / 90d / all，默认 7d"},
                 "source": {
                     "type": "string",
-                    "enum": ["claude_code", "codex", "claude_ai", "chatgpt"],
+                    "enum": ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt"],
                 },
                 "min_model_n": {"type": "integer", "minimum": 1, "default": 50},
                 "top_cases": {"type": "integer", "minimum": 0, "maximum": 20, "default": 5},
@@ -219,7 +221,7 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "period": {"type": "string", "description": "默认 all"},
                 "source": {
                     "type": "string",
-                    "enum": ["claude_code", "codex", "claude_ai", "chatgpt"],
+                    "enum": ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt"],
                 },
                 "events_only": {"type": "boolean", "default": False},
                 "semantic": {
@@ -262,7 +264,7 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "period": {"type": "string", "default": "30d"},
                 "source": {
                     "type": "string",
-                    "enum": ["claude_code", "codex", "claude_ai", "chatgpt"],
+                    "enum": ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt"],
                 },
                 "min_model_n": {"type": "integer", "minimum": 1, "default": 50},
             },
@@ -298,10 +300,11 @@ TOOLS: dict[str, dict[str, Any]] = {
             "properties": {
                 "sources": {
                     "type": "string",
-                    "description": "逗号分隔，默认 claude_code,codex",
+                    "description": "逗号分隔，默认 claude_code,codex,antigravity",
                 },
                 "claude_root": {"type": "string"},
                 "codex_home": {"type": "string"},
+                "antigravity_root": {"type": "string", "description": "Antigravity 数据目录；默认自动找 IDE / CLI / Orca"},
                 "claude_ai": {"type": "string", "description": "Claude.ai conversations.json"},
                 "chatgpt": {"type": "string", "description": "ChatGPT conversations.json"},
                 "reset": {"type": "boolean", "default": False},

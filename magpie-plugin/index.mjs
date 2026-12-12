@@ -61,7 +61,7 @@ export const RageMonitorPlugin = async (input, options) => {
             period: { type: "string", description: "7d / 30d / 90d / all，默认 all" },
             source: {
               type: "string",
-              enum: ["claude_code", "codex", "claude_ai", "chatgpt", "magpie"],
+              enum: ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt", "magpie"],
             },
             events_only: { type: "boolean", default: false },
             semantic: { type: "boolean", default: false },
@@ -108,7 +108,7 @@ export const RageMonitorPlugin = async (input, options) => {
           period: { type: "string", default: "30d" },
           source: {
             type: "string",
-            enum: ["claude_code", "codex", "claude_ai", "chatgpt", "magpie"],
+            enum: ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt", "magpie"],
           },
           min_model_n: { type: "integer", minimum: 1, default: 50 },
         }),
@@ -137,14 +137,14 @@ export const RageMonitorPlugin = async (input, options) => {
         description:
           "显式触发一次本地扫描（默认 Claude Code + Codex）。只在用户要求刷新数据时调用；会写本机 SQLite。",
         args: args({
-          sources: { type: "string", description: "逗号分隔，默认 claude_code,codex" },
+          sources: { type: "string", description: "逗号分隔，默认 claude_code,codex,antigravity" },
           reset: { type: "boolean", default: false },
         }),
         async execute(value) {
           const result = await api("/api/scan", {
             method: "POST",
             body: {
-              sources: value.sources || "claude_code,codex",
+              sources: value.sources || "claude_code,codex,antigravity",
               reset: Boolean(value.reset),
             },
             timeout: 120000,

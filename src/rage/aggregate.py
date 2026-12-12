@@ -13,6 +13,7 @@ from .text import parse_iso, shorten
 SOURCE_LABELS = {
     "claude_code": "Claude Code",
     "codex": "Codex",
+    "antigravity": "Antigravity",
     "claude_ai": "Claude.ai",
     "chatgpt": "ChatGPT",
     "magpie": "Magpie",

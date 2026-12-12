@@ -97,6 +97,7 @@ rage stats --db .data/rage.sqlite --all
 |---|---|---|
 | Claude Code | `~/.claude/projects/**/*.jsonl` | 跳过 sidechain、meta、tool_result、slash command 和系统注入标签 |
 | Codex | `~/.codex/sessions`、`~/.codex/archived_sessions` | 只取真实用户消息，剔除 AGENTS.md、developer 注入和附件头 |
+| Antigravity | `~/.gemini/antigravity/conversations/*.db`、`~/.gemini/antigravity-cli`、Orca `agy-sessions` | 每个会话一个 SQLite；读 `steps.step_type=14` 的用户消息和 `executor_metadata` 里的模型名。助手正文不落库，所以该来源只贡献用户侧评分 |
 | Claude.ai | 导出 ZIP 里的 `conversations.json` | 导出没有逐条模型，归为「未记录（Claude.ai）」 |
 | ChatGPT | 导出 ZIP 里的 `conversations.json` | 从 `mapping` + `current_node` 还原当前分支；本机尚无真实导出可验 |
 | Magpie | 网关 hooks → `POST /api/ingest` | 可选实时；只收本机 `local` / `magpie-key`，默认跳过子代理 |
@@ -129,7 +130,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 cd magpie-plugin && npm test
 ```
 
-Python 测试包括词库/评分回归、四个解析器 fixture、MCP、实时 ingest 和本地/向量检索；Magpie 测试覆盖四种请求/回复形状的消息提取和侧栏快照。
+Python 测试包括词库/评分回归、五个解析器 fixture（Claude Code、Codex、Antigravity、Claude.ai、ChatGPT）、MCP、实时 ingest 和本地/向量检索；Magpie 测试覆盖四种请求/回复形状的消息提取和侧栏快照。
 
 ## 已知限制
 

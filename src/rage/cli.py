@@ -11,7 +11,7 @@ from .aggregate import SOURCE_LABELS, summary
 from .lexicon import Lexicon
 from .text import shorten
 
-VALID_SOURCES = ("claude_code", "codex", "claude_ai", "chatgpt")
+VALID_SOURCES = ("claude_code", "codex", "antigravity", "claude_ai", "chatgpt")
 
 
 def _normalize_source(value: str) -> str:
@@ -32,7 +32,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     if args.sources:
         sources = [_normalize_source(item) for item in args.sources.split(",") if item.strip()]
     else:
-        sources = ["claude_code", "codex"]
+        sources = ["claude_code", "codex", "antigravity"]
         if args.claude_ai:
             sources.append("claude_ai")
         if args.chatgpt:
@@ -45,6 +45,11 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     paths = {
         "claude_code": args.claude_root or (Path.home() / ".claude" / "projects"),
         "codex": args.codex_home or (Path.home() / ".codex"),
+        "antigravity": (
+            [Path(args.antigravity_root).expanduser()]
+            if args.antigravity_root
+            else pipeline.default_antigravity_roots()
+        ),
         "claude_ai": args.claude_ai,
         "chatgpt": args.chatgpt,
     }
@@ -347,9 +352,10 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--db", type=Path, help="SQLite 路径")
     scan.add_argument("--claude-root", type=Path, help="Claude Code projects 目录")
     scan.add_argument("--codex-home", type=Path, help="Codex home（默认 ~/.codex）")
+    scan.add_argument("--antigravity-root", type=Path, help="Antigravity 数据目录（默认自动找 IDE / CLI / Orca）")
     scan.add_argument("--claude-ai", type=Path, help="Claude.ai 导出的 conversations.json")
     scan.add_argument("--chatgpt", type=Path, help="ChatGPT 导出的 conversations.json")
-    scan.add_argument("--sources", help="逗号分隔：claude_code,codex,claude_ai,chatgpt")
+    scan.add_argument("--sources", help="逗号分隔：claude_code,codex,antigravity,claude_ai,chatgpt")
     scan.add_argument("--max-files", type=int, default=None, help="每个来源最多读取多少个文件/会话（调试用）")
     scan.add_argument("--reset", action="store_true", help="先清空数据库再扫")
     scan.add_argument("--lexicon", type=Path, help="自定义词库 JSON")
