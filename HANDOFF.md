@@ -167,9 +167,11 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 - 安装路径：`/Users/mercury/AI Rage Monitor/magpie-plugin`，`magpie plugin list` 显示 **on**。
 - 工具名为 `magpie-plugin_rage_case / rage_compare / rage_scan / rage_search / rage_status`；页面「破防档案」已加载。
+- 页面必须加载 `_magpie/bridge.js` 并在 app.js 里 `await magpie.ready`；否则 Magpie 10 秒内收不到 hello，会显示「此页面已停止工作 / 页面没有响应」。已修并在真实 Magpie 侧栏验证：指数 94，来源含 Antigravity，模型榜含 `gemini-3.5-flash-lite`。
 - 侧栏「破防档案」只读 `page/data.js` 快照；插件每 15 秒写一次；页面不联网。**`page/data.js` 是运行时私密快照，已 gitignore，不入库。**
 - 实时：`magpie.hooks` → `hooks.mjs`。Magpie 的同步 gateway middleware 没有 `fetch`，所以实时路径用 async hooks（Bun，可 fetch）。
   - Magpie 要求 hooks 必须导出 `onRequest`，所以文件里有一个直通 `onRequest`；真正的写入在 `onResponse`。
+  - 页面必须加载 `_magpie/bridge.js` 并 `await magpie.ready`，否则 10 秒后显示「页面没有响应」；`magpie-page` 关键字帮助 Magpie 把插件识别为页面插件。
   - 只认「请求最后一条就是人类 user 文本」的一轮；tool_result、`<severity>`、`<tools-used-before-summary>`、`<transcript>`、`Thinking`、文件更新回执等一律跳过。工具续轮因此不会入库；Claude Code / Codex 的多轮工具对话由日志扫描覆盖。
   - 只收 `origin` 为 `local` / `magpie-key`，默认跳过 subagent，5 分钟去重。
   - 已用本机 Magpie 网关发一条 16-token 的 `auto/deepseek-v4.1-flash` 请求，确认 hooks 把 user「只回复 OK 两个字母」+ assistant「OK」写成一条 `magpie` 会话；验证后删除了该测试行。
@@ -197,7 +199,7 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 - 页面：Chrome headless 截图验证 400px compact、1280px report、380px Magpie page。截图中包含真实对话片段，只作本地验证，不要提交到仓库。
 - macOS：build + 启动 + daemon 请求验证；未做原生 UI 截图。
 - Windows：未编译。
-- Magpie：路径插件已装并 on；5 个工具、页面、async hook 均加载；页快照写真实数据；真实网关请求的 user+assistant 已成功 ingest；tool_result / harness 过滤后不再污染。
+- Magpie：路径插件已装并 on；5 个工具、页面、async hook 均加载；页快照写真实数据；真实网关请求的 user+assistant 已成功 ingest；tool_result / harness 过滤后不再污染；页面已在真实 Magpie 侧栏显示（94 分，来源含 Antigravity）。
 - 真实扫描：8–9 秒；默认库 453 / 3,433 / 180（`.data` 开发库 453 / 3,434 / 180）。
 
 **未验证/待办**：
@@ -208,8 +210,7 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 4. `rage label` 校准模式；把 top case 里的私人吐槽与对 AI 的不满分开。
 5. 打包：macOS 签名/公证/Homebrew；Windows Authenticode + NSIS/MSI + WebView2；Python sidecar。
 6. 语义索引接真实的本地 embedding（Ollama / Magpie `/v1/embeddings`），不要用云端。
-7. Magpie 页面在真实侧栏里的视觉回归；沙箱只读快照已确认，但未截图。
-8. Antigravity 助手正文不可得；该来源的转移率暂时空着。
+7. Antigravity 助手正文不可得；该来源的转移率暂时空着。
 
 ---
 

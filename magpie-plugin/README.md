@@ -24,6 +24,8 @@ magpie plugin add "/Users/mercury/AI Rage Monitor/magpie-plugin"
 
 `page/index.html` 只读 `page/data.js` 快照（插件每 15 秒写一次），不联网、不发请求。显示：本周破防指数、今天/最近一小时、前三模型、最近案发、来源和扫描时间。
 
+页面必须加载 `_magpie/bridge.js` 并在 `app.js` 里 `await magpie.ready`；否则 Magpie 10 秒内收不到 hello，会显示「此页面已停止工作 / 页面没有响应」。
+
 `page/data.js` 是运行时生成的私密快照，已加入仓库的 `.gitignore`，不会提交。全新安装时文件可能不存在，插件加载后会写入。
 
 ## 工具

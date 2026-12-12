@@ -1,4 +1,9 @@
-(() => {
+(async () => {
+  // Magpie's page bridge: a page that does not say hello within 10s is
+  // shown as "页面没有响应". The bridge is only served inside Magpie, so
+  // local file previews skip this.
+  if (globalThis.magpie?.ready) await globalThis.magpie.ready;
+
   const $ = (id) => document.getElementById(id);
   const pad = (value) => String(value).padStart(2, "0");
 
