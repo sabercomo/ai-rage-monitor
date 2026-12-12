@@ -44,6 +44,8 @@ magpie plugin add "/Users/mercury/AI Rage Monitor/magpie-plugin"
 
 Magpie 要求 hooks 必须导出 `onRequest`，所以文件里保留一个直通实现，真正写入在 `onResponse`。只处理「请求最后一条就是人类 user 文本」的轮次；tool_result、`<severity>`、`<tools-used-before-summary>`、`<thinking>`、文件更新回执等都会被跳过。
 
+这意味着工具续轮不会入库：Claude Code / Codex 的多轮工具调用会被跳过，它们由本地日志扫描覆盖。hooks 负责的是走 Magpie 的普通对话轮次。
+
 隐私：
 
 - 只保留 `ctx.origin` 为 `local` 或 `magpie-key` 的请求；远程/网关密钥流量默认跳过。

@@ -168,7 +168,7 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 - 侧栏「破防档案」只读 `page/data.js` 快照；插件每 15 秒写一次；页面不联网。**`page/data.js` 是运行时私密快照，已 gitignore，不入库。**
 - 实时：`magpie.hooks` → `hooks.mjs`。Magpie 的同步 gateway middleware 没有 `fetch`，所以实时路径用 async hooks（Bun，可 fetch）。
   - Magpie 要求 hooks 必须导出 `onRequest`，所以文件里有一个直通 `onRequest`；真正的写入在 `onResponse`。
-  - 只认「请求最后一条就是人类 user 文本」的一轮；tool_result、`<severity>`、`<tools-used-before-summary>`、`<transcript>`、`Thinking`、文件更新回执等一律跳过。
+  - 只认「请求最后一条就是人类 user 文本」的一轮；tool_result、`<severity>`、`<tools-used-before-summary>`、`<transcript>`、`Thinking`、文件更新回执等一律跳过。工具续轮因此不会入库；Claude Code / Codex 的多轮工具对话由日志扫描覆盖。
   - 只收 `origin` 为 `local` / `magpie-key`，默认跳过 subagent，5 分钟去重。
   - 已用本机 Magpie 网关发一条 16-token 的 `auto/deepseek-v4.1-flash` 请求，确认 hooks 把 user「只回复 OK 两个字母」+ assistant「OK」写成一条 `magpie` 会话；验证后删除了该测试行。
 - 语义搜索：`rage_search semantic=true` 默认本地 bigram；设置 `RAGE_EMBED_URL` / `RAGE_EMBED_MODEL` 后 `rage index` 建向量，自动改走向量。已用本地 stub embedding 端点验证索引与检索。
