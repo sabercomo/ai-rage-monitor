@@ -1,0 +1,1278 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 破防报告 · 界面样稿</title>
+<style>
+  :root {
+    --desk: #D8DDD3;
+    --sheet: #F5F4EC;
+    --panel: #ECEEE4;
+    --panel-2: #E2E5D9;
+    --ink: #191B17;
+    --ink-2: #52564C;
+    --ink-3: #6B6F63;
+    --rule: #C6C9BD;
+    --rule-strong: #9A9E91;
+    --red: #B3261E;
+    --red-deep: #7E1610;
+    --red-soft: #E9D3CD;
+    --red-wash: #F3E5E0;
+    --teal: #245C52;
+    --amber: #8F6210;
+    --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --num: "DIN Alternate", "Avenir Next Condensed", "Helvetica Neue", var(--sans);
+    --serif: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
+    --mono: "SF Mono", "Menlo", "Consolas", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--desk);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; }
+  mark { color: inherit; }
+  ::selection { background: var(--red-soft); }
+  :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .page {
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 40px 40px 72px;
+    display: grid;
+    grid-template-columns: 216px minmax(0, 1fr);
+    gap: 36px;
+    align-items: start;
+  }
+
+  /* ---------- left rail ---------- */
+  .rail { position: sticky; top: 40px; padding-top: 8px; }
+  .brand { display: flex; gap: 10px; align-items: center; margin-bottom: 40px; }
+  .brand svg { flex: none; }
+  .brand-name { font-size: 14px; font-weight: 650; letter-spacing: .01em; line-height: 1.2; }
+  .brand-sub {
+    display: block;
+    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: .04em;
+    color: var(--ink-3);
+  }
+  .nav { display: flex; flex-direction: column; border-left: 1px solid var(--rule-strong); }
+  .nav a {
+    margin-left: -1px;
+    padding: 7px 0 7px 14px;
+    border-left: 2px solid transparent;
+    color: var(--ink-2);
+    font-size: 13px;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+  .nav a:hover { color: var(--ink); }
+  .nav a.active { color: var(--ink); border-left-color: var(--red); font-weight: 600; }
+  .rail-note {
+    margin-top: 36px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-3);
+    font-size: 11px;
+    line-height: 1.75;
+  }
+
+  /* ---------- sheet ---------- */
+  .sheet {
+    min-width: 0;
+    padding: 48px 56px 36px;
+    background: var(--sheet);
+    border: 1px solid var(--ink);
+    box-shadow: 14px 14px 0 rgba(25, 27, 23, .09);
+  }
+
+  .masthead { position: relative; padding-bottom: 32px; border-bottom: 2px solid var(--ink); }
+  .masthead-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .kicker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--ink-3); font-size: 12px; letter-spacing: .03em; }
+  .mock-badge {
+    padding: 2px 6px;
+    border: 1px solid var(--rule-strong);
+    color: var(--ink-2);
+    font-size: 10px;
+    letter-spacing: .04em;
+    border-radius: 2px;
+  }
+  .redact-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px;
+    border: 1px solid var(--ink);
+    border-radius: 2px;
+    background: transparent;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease;
+  }
+  .redact-btn:hover, .redact-btn[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+  .redact-btn svg { width: 14px; height: 14px; }
+
+  h1 {
+    max-width: 12em;
+    margin: 26px 0 0;
+    font-size: clamp(44px, 6vw, 76px);
+    font-weight: 700;
+    letter-spacing: -.035em;
+    line-height: 1.02;
+  }
+  h1 .dot { color: var(--red); }
+  .dek {
+    max-width: 46em;
+    margin: 18px 0 0;
+    color: var(--ink-2);
+    font-size: 16px;
+    line-height: 1.75;
+  }
+  .doc-meta {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 30px 0 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+  }
+  .doc-meta div { padding: 12px 16px 12px 0; }
+  .doc-meta div + div { padding-left: 16px; border-left: 1px solid var(--rule); }
+  .doc-meta dt { margin-bottom: 5px; color: var(--ink-3); font-size: 10px; letter-spacing: .08em; }
+  .doc-meta dd { margin: 0; font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  .stamp {
+    position: absolute;
+    top: 58px;
+    right: 0;
+    transform: rotate(-2.5deg);
+    padding: 7px 10px;
+    border: 2px solid var(--red);
+    color: var(--red);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    line-height: 1.35;
+    text-align: center;
+    opacity: .9;
+    pointer-events: none;
+  }
+  .redact-status {
+    margin: 18px 0 0;
+    padding: 9px 12px;
+    border-left: 2px solid var(--red);
+    background: var(--red-wash);
+    color: var(--ink-2);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  /* ---------- overview ---------- */
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(300px, .85fr);
+    gap: 48px;
+    padding: 40px 0 8px;
+  }
+  .hero { min-width: 0; }
+  .hero-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .hero-label { color: var(--ink-2); font-size: 13px; letter-spacing: .04em; }
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 7px;
+    border: 1px solid var(--red);
+    border-radius: 2px;
+    color: var(--red);
+    font-size: 11px;
+  }
+  .status::before { content: ""; display: block; width: 6px; height: 6px; background: var(--red); }
+  .hero-number { display: flex; align-items: flex-end; gap: 10px; margin-top: 8px; }
+  .hero-num {
+    font-family: var(--num);
+    font-size: clamp(96px, 13vw, 148px);
+    font-weight: 700;
+    line-height: .85;
+    letter-spacing: -.03em;
+    font-variant-numeric: proportional-nums;
+  }
+  .hero-den {
+    padding-bottom: 10px;
+    color: var(--ink-3);
+    font-family: var(--num);
+    font-size: 24px;
+    letter-spacing: .02em;
+  }
+  .hero-note { margin: 14px 0 0; color: var(--ink-2); font-size: 13px; line-height: 1.6; }
+  .hero-note b { color: var(--red); font-weight: 600; }
+
+  .meter { margin-top: 26px; }
+  .meter-scale { position: relative; height: 46px; }
+  .meter-track {
+    position: absolute;
+    top: 16px;
+    left: 0;
+    right: 0;
+    height: 12px;
+    border: 1px solid var(--rule-strong);
+    background: var(--red-wash);
+  }
+  .meter-zone {
+    position: absolute;
+    top: 16px;
+    right: 0;
+    width: 30%;
+    height: 12px;
+    border-left: 1px solid var(--red);
+    background: var(--red-soft);
+  }
+  .meter-fill {
+    position: absolute;
+    top: 16px;
+    left: 0;
+    width: var(--v, 0%);
+    height: 12px;
+    background: var(--red);
+    transition: width 900ms cubic-bezier(.22, 1, .36, 1);
+  }
+  .meter-needle {
+    position: absolute;
+    top: 6px;
+    left: var(--v, 0%);
+    width: 2px;
+    height: 32px;
+    background: var(--ink);
+    transform: translateX(-1px);
+    transition: left 900ms cubic-bezier(.22, 1, .36, 1);
+  }
+  .meter-needle::before {
+    content: "";
+    position: absolute;
+    top: -4px;
+    left: -4px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--sheet);
+    background: var(--ink);
+    transform: rotate(45deg);
+  }
+  .meter-ticks {
+    position: absolute;
+    top: 31px;
+    left: 0;
+    right: 0;
+    height: 5px;
+    background: repeating-linear-gradient(90deg, var(--rule-strong) 0 1px, transparent 1px 5%);
+    opacity: .8;
+  }
+  .meter-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 7px;
+    color: var(--ink-3);
+    font-family: var(--num);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .meter-legend { display: flex; justify-content: space-between; margin-top: 5px; color: var(--ink-3); font-size: 10px; }
+  .meter-legend .zone-label { color: var(--red); }
+  .hero-foot {
+    margin: 18px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-2);
+    font-size: 12px;
+    line-height: 1.75;
+  }
+  .hero-foot b { font-family: var(--num); font-size: 15px; font-weight: 600; }
+
+  .diagnosis {
+    align-self: start;
+    padding: 22px 22px 18px;
+    border: 1px solid var(--rule-strong);
+    background: var(--panel);
+  }
+  .diagnosis h2 { margin: 0 0 4px; font-size: 15px; letter-spacing: .02em; }
+  .diagnosis .sub { margin: 0 0 14px; color: var(--ink-3); font-size: 11px; line-height: 1.6; }
+  .finding {
+    display: grid;
+    grid-template-columns: 26px 1fr;
+    gap: 10px;
+    padding: 14px 0;
+    border-top: 1px solid var(--rule);
+  }
+  .finding-no { padding-top: 2px; color: var(--red); font-family: var(--num); font-size: 11px; }
+  .finding h3 { margin: 0 0 4px; font-size: 14px; }
+  .finding p { margin: 0; color: var(--ink-2); font-size: 12px; line-height: 1.7; }
+  .finding small { display: block; margin-top: 6px; color: var(--ink-3); font-size: 10px; line-height: 1.5; }
+  .rx { margin-top: 14px; padding-top: 12px; border-top: 2px solid var(--ink); font-size: 12px; line-height: 1.7; }
+  .rx b { color: var(--red); }
+
+  /* ---------- kpis ---------- */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin-top: 34px;
+    border-top: 2px solid var(--ink);
+    border-bottom: 1px solid var(--rule);
+  }
+  .kpi { padding: 18px 20px 16px; }
+  .kpi + .kpi { border-left: 1px solid var(--rule); }
+  .kpi-label { color: var(--ink-3); font-size: 11px; }
+  .kpi-value {
+    margin-top: 6px;
+    font-family: var(--num);
+    font-size: 44px;
+    letter-spacing: -.02em;
+    line-height: 1;
+    font-variant-numeric: proportional-nums;
+  }
+  .kpi-delta { margin-top: 8px; color: var(--ink-3); font-size: 10px; }
+  .kpi-delta .up { color: var(--red); }
+  .kpi-delta .down { color: var(--teal); }
+
+  /* ---------- sections ---------- */
+  .section { margin-top: 46px; padding-top: 46px; border-top: 1px solid var(--ink); }
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+    margin-bottom: 22px;
+  }
+  .section-head h2 { margin: 0; font-size: 28px; letter-spacing: -.02em; line-height: 1.2; }
+  .section-head p { max-width: 46ch; margin: 0; color: var(--ink-2); font-size: 12px; line-height: 1.7; text-align: right; }
+
+  /* ---------- leaderboard ---------- */
+  .board { border-top: 1px solid var(--ink); }
+  .board-row {
+    display: grid;
+    grid-template-columns: 38px minmax(150px, 1.5fr) 70px 58px minmax(130px, 1.1fr) 70px;
+    gap: 14px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .board-head {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--ink);
+    color: var(--ink-3);
+    font-size: 10px;
+    letter-spacing: .05em;
+  }
+  .rank { color: var(--ink-3); font-family: var(--num); font-size: 12px; }
+  .model b { display: block; font-size: 13px; font-weight: 600; }
+  .model small { display: block; margin-top: 2px; color: var(--ink-3); font-size: 10px; }
+  .me {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 4px;
+    border: 1px solid var(--red);
+    color: var(--red);
+    font-size: 9px;
+    font-weight: 400;
+    vertical-align: 1px;
+  }
+  .n, .rate { font-family: var(--num); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .rate { font-weight: 600; }
+  .is-top .rate { color: var(--red); }
+  .ci { position: relative; height: 18px; }
+  .ci::before { content: ""; position: absolute; top: 8px; left: 0; right: 0; height: 1px; background: var(--rule); }
+  .ci-bar {
+    position: absolute;
+    top: 5px;
+    left: 0;
+    width: var(--w);
+    height: 8px;
+    background: var(--ink);
+    border-radius: 0 4px 4px 0;
+    opacity: .28;
+  }
+  .is-top .ci-bar { background: var(--red); opacity: 1; }
+  .ci-line {
+    position: absolute;
+    top: 4px;
+    left: var(--lo);
+    width: calc(var(--hi) - var(--lo));
+    height: 10px;
+    border-left: 1px solid var(--ink-2);
+    border-right: 1px solid var(--ink-2);
+  }
+  .ci-line::before { content: ""; position: absolute; top: 4px; left: 0; right: 0; height: 2px; background: var(--ink-2); }
+  .ci-dot {
+    position: absolute;
+    top: 4px;
+    left: var(--v);
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: var(--sheet);
+    transform: translateX(-5px);
+  }
+  .is-top .ci-dot { border-color: var(--red); }
+  .trigger { color: var(--ink-2); font-size: 11px; }
+  .board-note { margin: 14px 0 0; color: var(--ink-3); font-size: 11px; line-height: 1.7; }
+  .board-note b { color: var(--ink-2); }
+
+  /* ---------- charts ---------- */
+  .chart-panel { padding: 18px 18px 10px; border: 1px solid var(--rule); background: var(--panel); }
+  .chart { width: 100%; height: 340px; }
+  .chart-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-top: 8px;
+    padding: 12px 2px 4px;
+    border-top: 1px solid var(--rule);
+  }
+  .legend-note { color: var(--ink-3); font-size: 10px; line-height: 1.6; }
+  .data-toggle {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    font-size: 11px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .data-toggle:hover { color: var(--red); }
+  .data-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 11px; }
+  .data-table th {
+    padding: 6px 8px 6px 0;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink-3);
+    font-weight: 500;
+    text-align: left;
+  }
+  .data-table td {
+    padding: 6px 8px 6px 0;
+    border-bottom: 1px solid var(--rule);
+    font-variant-numeric: tabular-nums;
+  }
+  .data-table td:first-child { font-family: var(--num); }
+  .data-table th:last-child, .data-table td:last-child { text-align: right; }
+
+  /* ---------- composition ---------- */
+  .bars { border-top: 1px solid var(--ink); }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr) 56px;
+    gap: 16px;
+    align-items: center;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .bar-name { font-size: 12px; }
+  .bar-track { display: block; height: 12px; background: var(--panel-2); }
+  .bar-fill { display: block; width: var(--w); height: 12px; border-radius: 0 4px 4px 0; background: var(--ink); }
+  .bar-row.is-top .bar-fill { background: var(--red); }
+  .bar-val { font-family: var(--num); font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+  .bar-row.is-top .bar-val { color: var(--red); }
+  .bars-note { margin: 12px 0 0; color: var(--ink-3); font-size: 11px; line-height: 1.7; }
+
+  /* ---------- cases ---------- */
+  .cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .case {
+    display: flex;
+    flex-direction: column;
+    min-height: 272px;
+    padding: 18px 18px 16px;
+    border: 1px solid var(--rule-strong);
+    background: var(--sheet);
+  }
+  .case-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--ink-3);
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.5;
+  }
+  .case-no { color: var(--red); }
+  .case-quote {
+    margin: 18px 0 14px;
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.7;
+    transition: filter .18s ease;
+  }
+  .case-quote mark { background: linear-gradient(transparent 55%, #E5C0B7 55%); padding: 0 2px; }
+  .case-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+  .tag { padding: 2px 6px; border: 1px solid var(--rule-strong); border-radius: 2px; color: var(--ink-2); font-size: 10px; }
+  .case-context {
+    margin: 12px 0 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-3);
+    font-size: 11px;
+    line-height: 1.65;
+    transition: filter .18s ease;
+  }
+  .case-link { width: max-content; color: var(--ink-2); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
+  .redacted .case-quote, .redacted .case-context { filter: blur(5px); user-select: none; }
+  .redacted .case-quote mark { background: transparent; }
+
+  /* ---------- heatmap ---------- */
+  .heat-legend { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--ink-3); font-size: 10px; }
+  .heat-legend i { display: block; width: 16px; height: 8px; }
+  .peak { color: var(--ink-2); font-size: 11px; line-height: 1.7; margin: 0 0 10px; }
+  .peak b { color: var(--red); font-family: var(--num); font-size: 14px; }
+  .heat-data { margin-top: 14px; }
+  .heat-data summary { color: var(--ink-2); font-size: 11px; cursor: pointer; }
+  .heat-data table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 10px; }
+  .heat-data th, .heat-data td { padding: 5px 6px; border-bottom: 1px solid var(--rule); text-align: right; font-variant-numeric: tabular-nums; }
+  .heat-data th:first-child, .heat-data td:first-child { text-align: left; }
+  .heat-data thead th { color: var(--ink-3); font-weight: 500; }
+
+  /* ---------- method ---------- */
+  .method { margin-top: 46px; padding-top: 24px; border-top: 2px solid var(--ink); }
+  .method h2 { margin: 0 0 16px; font-size: 20px; }
+  .method-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .method h3 { margin: 0 0 6px; font-size: 12px; }
+  .method p { margin: 0; color: var(--ink-2); font-size: 12px; line-height: 1.75; }
+  .method table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 11px; }
+  .method td { padding: 4px 0; border-bottom: 1px solid var(--rule); }
+  .method td:last-child { text-align: right; font-family: var(--num); }
+  .fine {
+    margin-top: 26px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-3);
+    font-size: 10px;
+    line-height: 1.8;
+  }
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 26px;
+    padding-top: 12px;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-3);
+    font-size: 10px;
+  }
+
+  @media (max-width: 1120px) {
+    .page { grid-template-columns: 1fr; padding: 24px; }
+    .rail { position: static; display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; padding: 0 0 8px; }
+    .brand { margin: 0; }
+    .nav { flex-direction: row; gap: 18px; overflow-x: auto; border-left: 0; border-top: 1px solid var(--rule-strong); padding-top: 6px; }
+    .nav a { padding: 6px 0; border-left: 0; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .nav a.active { border-bottom-color: var(--red); }
+    .rail-note { display: none; }
+    .sheet { padding: 36px; box-shadow: 8px 8px 0 rgba(25, 27, 23, .09); }
+    .overview { grid-template-columns: 1fr; gap: 32px; }
+    .cases { grid-template-columns: 1fr; }
+    .method-grid { grid-template-columns: 1fr; gap: 20px; }
+    .doc-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .doc-meta div:nth-child(3) { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); }
+    .doc-meta div:nth-child(4) { border-top: 1px solid var(--rule); }
+    .stamp { display: none; }
+  }
+
+  @media (max-width: 700px) {
+    .page { padding: 12px; gap: 16px; }
+    .rail { grid-template-columns: 1fr; gap: 12px; }
+    .sheet { padding: 24px 18px 20px; box-shadow: 4px 4px 0 rgba(25, 27, 23, .09); }
+    h1 { font-size: 42px; }
+    .dek { font-size: 14px; }
+    .doc-meta { grid-template-columns: 1fr; }
+    .doc-meta div + div, .doc-meta div:nth-child(3), .doc-meta div:nth-child(4) { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .kpi:nth-child(3) { border-left: 0; border-top: 1px solid var(--rule); }
+    .kpi:nth-child(4) { border-top: 1px solid var(--rule); }
+    .kpi { padding: 14px 12px; }
+    .kpi-value { font-size: 36px; }
+    .section { margin-top: 34px; padding-top: 34px; }
+    .section-head { display: block; }
+    .section-head p { margin-top: 8px; text-align: left; }
+    .section-head h2 { font-size: 24px; }
+    .board-row { grid-template-columns: 28px minmax(104px, 1.4fr) 40px 80px; gap: 8px; }
+    .board-row .n, .board-row .trigger { display: none; }
+    .board-head span:nth-child(3), .board-head span:nth-child(6) { display: none; }
+    .bar-row { grid-template-columns: 76px minmax(0, 1fr) 44px; gap: 10px; }
+    .chart { height: 280px; }
+    #heatChart { height: 260px; }
+    .hero-num { font-size: 104px; }
+    .redact-btn .btn-label { display: none; }
+    .chart-foot { display: block; }
+    .data-toggle { margin-top: 8px; }
+    .footer { display: block; line-height: 1.7; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <aside class="rail">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="28" height="28" stroke="#191B17" stroke-width="1.5"/>
+        <path d="M6 20a9 9 0 0 1 18 0" stroke="#191B17" stroke-width="1.5"/>
+        <path d="M15 20 21 12" stroke="#B3261E" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="15" cy="20" r="1.6" fill="#191B17"/>
+      </svg>
+      <div class="brand-name">AI Rage Monitor<span class="brand-sub">本地情绪档案</span></div>
+    </div>
+    <nav class="nav" aria-label="报告目录">
+      <a href="#overview" class="active">总览</a>
+      <a href="#trend">十二周温度</a>
+      <a href="#leaderboard">谁最气人</a>
+      <a href="#composition">气从哪儿来</a>
+      <a href="#cases">案发现场</a>
+      <a href="#heatmap">破防时刻</a>
+      <a href="#method">算法与边界</a>
+    </nav>
+    <div class="rail-note">
+      这是一份界面样稿，数字和对话都是虚构的。<br>
+      真实版本只读本机日志，不上传原文。
+    </div>
+  </aside>
+
+  <main class="sheet">
+
+    <header class="masthead">
+      <div class="masthead-top">
+        <div class="kicker">
+          本地情绪档案，2026 年第 50 周
+          <span class="mock-badge">界面样稿 · 数据虚构</span>
+        </div>
+        <button class="redact-btn" id="redactToggle" type="button" aria-pressed="false" aria-label="分享打码" title="分享打码">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4S1.5 8 1.5 8Z" stroke="currentColor" stroke-width="1.2"/>
+            <circle cx="8" cy="8" r="1.8" stroke="currentColor" stroke-width="1.2"/>
+            <path d="m2 2 12 12" stroke="currentColor" stroke-width="1.2"/>
+          </svg>
+          <span class="btn-label">分享打码</span>
+        </button>
+      </div>
+
+      <h1>AI 破防报告<span class="dot">。</span></h1>
+      <p class="dek">一份关于你和机器如何互相消耗的本地记录。原文只留在这台电脑，数字可以带走。</p>
+
+      <dl class="doc-meta">
+        <div><dt>档案编号</dt><dd>RM-2026-12-12</dd></div>
+        <div><dt>统计区间</dt><dd>2026.09.15 — 12.12</dd></div>
+        <div><dt>样本</dt><dd>8,742 条用户消息 / 1,284 个会话</dd></div>
+        <div><dt>数据来源</dt><dd>Claude Code、Codex、Claude.ai</dd></div>
+      </dl>
+
+      <div class="stamp" aria-hidden="true">本地生成<br>未上传</div>
+    </header>
+
+    <p class="redact-status" id="redactStatus" hidden aria-live="polite">
+      分享打码已开启：引文与上下文已模糊。截图前仍请检查页头的使用习惯信息。
+    </p>
+
+    <section class="overview" id="overview">
+      <div class="hero">
+        <div class="hero-head">
+          <span class="hero-label">破防指数</span>
+          <span class="status">Ⅳ 级 · 重度磨损</span>
+        </div>
+        <div class="hero-number">
+          <span class="hero-num">82</span>
+          <span class="hero-den">/ 100</span>
+        </div>
+        <p class="hero-note">高于你 <b>82%</b> 的历史周；较上期 <b>+11</b>。</p>
+
+        <div class="meter" style="--v: 0%" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="82" aria-label="破防指数 82，满分 100">
+          <div class="meter-scale">
+            <div class="meter-track"></div>
+            <div class="meter-zone"></div>
+            <div class="meter-fill"></div>
+            <div class="meter-needle"></div>
+            <div class="meter-ticks"></div>
+          </div>
+          <div class="meter-labels"><span>0</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100</span></div>
+          <div class="meter-legend"><span>低负荷</span><span class="zone-label">高负荷区 70+</span></div>
+        </div>
+
+        <p class="hero-foot">
+          本周每 100 条消息有 <b>23</b> 条破防事件，你的基线是 <b>12</b> 条。
+          指数是个人历史百分位，不是临床诊断。
+        </p>
+      </div>
+
+      <aside class="diagnosis" aria-label="本期诊断">
+        <h2>本期诊断</h2>
+        <p class="sub">自动摘要。点不进原文的部分，都不算结论。</p>
+
+        <div class="finding">
+          <span class="finding-no">01</span>
+          <div>
+            <h3>十月最炸</h3>
+            <p>10 月 21 日当周破防率 31%，连续三周高于基线。那周你主要在改导出流程。</p>
+            <small>样本：422 条消息</small>
+          </div>
+        </div>
+
+        <div class="finding">
+          <span class="finding-no">02</span>
+          <div>
+            <h3>道歉之后更火</h3>
+            <p>AI 说「抱歉，我理解错了」后的下一轮，破防率从 17% 升到 24%，相对增加 41%。</p>
+            <small>n = 86 次防御 / 认错回复</small>
+          </div>
+        </div>
+
+        <div class="finding">
+          <span class="finding-no">03</span>
+          <div>
+            <h3>我也在榜上</h3>
+            <p>Claude 排第 2，每 100 条 7.8 次；GPT-6.2 排第 1，11.4 次。别急着夸我，样本不一样。</p>
+            <small>见下方气人榜</small>
+          </div>
+        </div>
+
+        <div class="rx"><b>可试：</b>先让它复述需求，再让它动手。返工指令减少的那一周，破防率也最低。</div>
+      </aside>
+    </section>
+
+    <section class="kpis" aria-label="关键数字">
+      <div class="kpi">
+        <div class="kpi-label">爆粗</div>
+        <div class="kpi-value">47</div>
+        <div class="kpi-delta"><span class="up">↑ 16</span> 较上期</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">无语</div>
+        <div class="kpi-value">112</div>
+        <div class="kpi-delta"><span class="up">↑ 9</span> 较上期</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">要求返工</div>
+        <div class="kpi-value">63</div>
+        <div class="kpi-delta"><span class="down">↓ 4</span> 较上期</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">AI 认错</div>
+        <div class="kpi-value">29</div>
+        <div class="kpi-delta"><span class="up">↑ 6</span> 较上期</div>
+      </div>
+    </section>
+
+    <section class="section" id="trend">
+      <div class="section-head">
+        <h2>十二周温度</h2>
+        <p>破防率按周。竖虚线是模型第一次出现在你的日志里，不是发布日期。</p>
+      </div>
+      <div class="chart-panel">
+        <div class="chart" id="trendChart" role="img" aria-label="十二周破防率折线图，从 9% 上升到 23%"></div>
+        <div class="chart-foot">
+          <div class="legend-note">红线：每 100 条用户消息的破防事件。灰虚线：个人基线 12%。</div>
+          <button class="data-toggle" id="trendTableToggle" type="button" aria-expanded="false" aria-controls="trendTableWrap">看数据表</button>
+        </div>
+        <div id="trendTableWrap" hidden>
+          <table class="data-table">
+            <thead><tr><th>周</th><th>消息</th><th>破防事件</th><th>破防率</th></tr></thead>
+            <tbody id="trendTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="leaderboard">
+      <div class="section-head">
+        <h2>谁最气人</h2>
+        <p>每 100 条用户消息的破防事件。样本少于 50 条不上榜；区间是 95% Wilson。</p>
+      </div>
+
+      <div class="board" role="table" aria-label="模型气人榜">
+        <div class="board-row board-head" role="row">
+          <span role="columnheader">#</span>
+          <span role="columnheader">模型</span>
+          <span role="columnheader">消息</span>
+          <span role="columnheader">每百条</span>
+          <span role="columnheader">95% 区间</span>
+          <span role="columnheader">高频触发</span>
+        </div>
+
+        <div class="board-row is-top" role="row">
+          <span class="rank" role="cell">01</span>
+          <span class="model" role="cell"><b>GPT-6.2-sol</b><small>Codex</small></span>
+          <span class="n" role="cell">1,842</span>
+          <span class="rate" role="cell">11.4</span>
+          <span class="ci" role="cell" style="--w:81.4%;--lo:72.1%;--hi:92.1%;--v:81.4%" title="每百条 11.4，95% 区间 10.1–12.9">
+            <i class="ci-bar"></i><i class="ci-line"></i><i class="ci-dot"></i>
+            <span class="sr-only">95% 区间 10.1 到 12.9</span>
+          </span>
+          <span class="trigger" role="cell">返工</span>
+        </div>
+
+        <div class="board-row" role="row">
+          <span class="rank" role="cell">02</span>
+          <span class="model" role="cell"><b>Claude Opus 5.5<span class="me">我</span></b><small>Claude Code</small></span>
+          <span class="n" role="cell">3,206</span>
+          <span class="rate" role="cell">7.8</span>
+          <span class="ci" role="cell" style="--w:55.7%;--lo:49.3%;--hi:62.9%;--v:55.7%" title="每百条 7.8，95% 区间 6.9–8.8">
+            <i class="ci-bar"></i><i class="ci-line"></i><i class="ci-dot"></i>
+            <span class="sr-only">95% 区间 6.9 到 8.8</span>
+          </span>
+          <span class="trigger" role="cell">无语</span>
+        </div>
+
+        <div class="board-row" role="row">
+          <span class="rank" role="cell">03</span>
+          <span class="model" role="cell"><b>Kimi K3.1 Pro</b><small>Claude Code</small></span>
+          <span class="n" role="cell">1,104</span>
+          <span class="rate" role="cell">6.1</span>
+          <span class="ci" role="cell" style="--w:43.6%;--lo:35.0%;--hi:53.6%;--v:43.6%" title="每百条 6.1，95% 区间 4.9–7.5">
+            <i class="ci-bar"></i><i class="ci-line"></i><i class="ci-dot"></i>
+            <span class="sr-only">95% 区间 4.9 到 7.5</span>
+          </span>
+          <span class="trigger" role="cell">质疑</span>
+        </div>
+
+        <div class="board-row" role="row">
+          <span class="rank" role="cell">04</span>
+          <span class="model" role="cell"><b>Claude.ai（模型未记录）</b><small>Claude.ai</small></span>
+          <span class="n" role="cell">607</span>
+          <span class="rate" role="cell">5.3</span>
+          <span class="ci" role="cell" style="--w:37.9%;--lo:28.6%;--hi:50.0%;--v:37.9%" title="每百条 5.3，95% 区间 4.0–7.0">
+            <i class="ci-bar"></i><i class="ci-line"></i><i class="ci-dot"></i>
+            <span class="sr-only">95% 区间 4.0 到 7.0</span>
+          </span>
+          <span class="trigger" role="cell">重复</span>
+        </div>
+      </div>
+
+      <p class="board-note">
+        模型不是随机分配：任务、项目、时间段都混在一起，排名只说明相关。
+        <b>ChatGPT 还没导入</b>，导出后会多一行。
+      </p>
+    </section>
+
+    <section class="section" id="composition">
+      <div class="section-head">
+        <h2>气从哪儿来</h2>
+        <p>一条消息可以命中多类。百分比按命中次数计，不是按消息数。</p>
+      </div>
+      <div class="bars">
+        <div class="bar-row is-top">
+          <span class="bar-name">脏话 / 辱骂</span>
+          <span class="bar-track"><span class="bar-fill" style="--w:100%"></span></span>
+          <span class="bar-val">34%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-name">返工指令</span>
+          <span class="bar-track"><span class="bar-fill" style="--w:79.4%"></span></span>
+          <span class="bar-val">27%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-name">无语 / 失望</span>
+          <span class="bar-track"><span class="bar-fill" style="--w:52.9%"></span></span>
+          <span class="bar-val">18%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-name">质疑 / 反问</span>
+          <span class="bar-track"><span class="bar-fill" style="--w:35.3%"></span></span>
+          <span class="bar-val">12%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-name">重复 / 复读</span>
+          <span class="bar-track"><span class="bar-fill" style="--w:17.6%"></span></span>
+          <span class="bar-val">6%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-name">标点 / 音量</span>
+          <span class="bar-track"><span class="bar-fill" style="--w:8.8%"></span></span>
+          <span class="bar-val">3%</span>
+        </div>
+      </div>
+      <p class="bars-note">脏话是音量最大的信号，不是唯一的信号。很多真正让人返工的回合，一个脏字都没有。</p>
+    </section>
+
+    <section class="section" id="cases">
+      <div class="section-head">
+        <h2>案发现场</h2>
+        <p>三条原始证据，连同上一轮 AI 干了什么。样稿对话为虚构。</p>
+      </div>
+
+      <div class="cases">
+        <article class="case">
+          <div class="case-meta"><span class="case-no">证据 01</span><span>12-09 23:41</span><span>GPT-6.2-sol</span></div>
+          <blockquote class="case-quote">我让你改的是导出按钮，<mark>不是把整个工具栏删了</mark>。你<mark>读一遍我上一句</mark>行吗？</blockquote>
+          <div class="case-tags"><span class="tag">返工</span><span class="tag">质疑</span></div>
+          <p class="case-context">上一轮：它把工具栏当成「重复入口」移除了。</p>
+          <a class="case-link" href="#" aria-label="查看证据 01 的上下文">查看上下文</a>
+        </article>
+
+        <article class="case">
+          <div class="case-meta"><span class="case-no">证据 02</span><span>11-27 02:13</span><span>Claude Opus 5.5</span></div>
+          <blockquote class="case-quote">行，<mark>你赢了</mark>。<mark>我自己写</mark>。</blockquote>
+          <div class="case-tags"><span class="tag">无语</span><span class="tag">重复</span></div>
+          <p class="case-context">连续第三次「抱歉，我理解错了」，然后给出同一版方案。</p>
+          <a class="case-link" href="#" aria-label="查看证据 02 的上下文">查看上下文</a>
+        </article>
+
+        <article class="case">
+          <div class="case-meta"><span class="case-no">证据 03</span><span>10-18 16:02</span><span>Kimi K3.1 Pro</span></div>
+          <blockquote class="case-quote"><mark>？？？</mark> 这不就是我<mark>第一遍</mark>说的吗</blockquote>
+          <div class="case-tags"><span class="tag">质疑</span><span class="tag">重复</span></div>
+          <p class="case-context">改了四轮，输出回到最初方案。</p>
+          <a class="case-link" href="#" aria-label="查看证据 03 的上下文">查看上下文</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="heatmap">
+      <div class="section-head">
+        <h2>破防时刻</h2>
+        <p>周几 × 小时的破防事件数。颜色越深越多，汇总表在下面。</p>
+      </div>
+      <div class="chart-panel">
+        <p class="peak">峰值：<b>周三 22:00</b>，14 次。</p>
+        <div class="chart" id="heatChart" role="img" aria-label="按周几和小时统计的破防事件热力图"></div>
+        <div class="heat-legend">
+          <span>少</span>
+          <i style="background:#F4E5E0"></i><i style="background:#E7C4BB"></i><i style="background:#D69A8C"></i><i style="background:#C26A59"></i><i style="background:#A83B2C"></i><i style="background:#8B1D13"></i>
+          <span>多</span>
+        </div>
+        <details class="heat-data">
+          <summary>看时段汇总表</summary>
+          <table>
+            <thead><tr><th>时段</th><th>周一</th><th>周二</th><th>周三</th><th>周四</th><th>周五</th><th>周六</th><th>周日</th></tr></thead>
+            <tbody id="heatTableBody"></tbody>
+          </table>
+        </details>
+      </div>
+    </section>
+
+    <section class="method" id="method">
+      <h2>算法与边界</h2>
+      <div class="method-grid">
+        <div>
+          <h3>信号与权重</h3>
+          <p>单条分数 = 1 − e<sup>(−Σw/2.5)</sup>；≥ 0.5 记为一次破防事件。代码块、URL、工具输出先剔除；引用 AI 原话降权。</p>
+          <table>
+            <tr><td>脏话 / 辱骂</td><td>4</td></tr>
+            <tr><td>返工指令</td><td>3</td></tr>
+            <tr><td>无语 / 失望</td><td>2</td></tr>
+            <tr><td>质疑 / 反问</td><td>2</td></tr>
+            <tr><td>重复 / 复读</td><td>2</td></tr>
+            <tr><td>标点 / 音量</td><td>1</td></tr>
+          </table>
+        </div>
+        <div>
+          <h3>指数怎么来</h3>
+          <p>破防率 = 当周破防事件 ÷ 当周用户消息。破防指数 = 本周破防率在你全部历史周中的百分位。少于 4 周时改用绝对映射，并在界面标注。</p>
+        </div>
+        <div>
+          <h3>不承诺</h3>
+          <p>不做临床诊断；不把模型排名说成因果；不猜 Claude.ai 的模型；不把 bug / error 当脏话；不上传原文。模型少于 50 条消息不上榜。</p>
+        </div>
+      </div>
+      <p class="fine">
+        数据只在本机，服务只绑 127.0.0.1。分享打码会模糊引文和上下文，但页头的使用习惯仍可能暴露信息，截图前自己再看一眼。
+        本页为界面样稿，所有数字与会话均为虚构。
+      </p>
+      <footer class="footer">
+        <span>AI Rage Monitor，方案样稿 v0.1，2026-12-12</span>
+        <span>数据虚构，界面可交互</span>
+      </footer>
+    </section>
+
+  </main>
+</div>
+
+<script src="vendor/echarts.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const css = getComputedStyle(document.documentElement);
+  const C = (name) => css.getPropertyValue(name).trim();
+  const ink = C("--ink");
+  const ink2 = C("--ink-2");
+  const ink3 = C("--ink-3");
+  const rule = C("--rule");
+  const ruleStrong = C("--rule-strong");
+  const red = C("--red");
+  const sheet = C("--sheet");
+  const panel = C("--panel");
+  const font = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif';
+  const numFont = '"DIN Alternate", "Avenir Next Condensed", "Helvetica Neue", sans-serif';
+
+  /* Meter: one quiet entrance, then stay put. */
+  const meter = document.querySelector(".meter");
+  if (meter) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      meter.style.setProperty("--v", "82%");
+    }));
+  }
+
+  /* Share redaction */
+  const redactToggle = document.getElementById("redactToggle");
+  const redactStatus = document.getElementById("redactStatus");
+  if (redactToggle) {
+    redactToggle.addEventListener("click", () => {
+      const on = document.body.classList.toggle("redacted");
+      redactToggle.setAttribute("aria-pressed", String(on));
+      redactToggle.setAttribute("aria-label", on ? "关闭分享打码" : "分享打码");
+      redactToggle.querySelector(".btn-label").textContent = on ? "关闭打码" : "分享打码";
+      redactStatus.hidden = !on;
+    });
+  }
+
+  /* Trend data */
+  const weeks = ["09/15", "09/22", "09/29", "10/06", "10/13", "10/20", "10/27", "11/03", "11/10", "11/17", "11/24", "12/01"];
+  const rates = [9, 12, 11, 14, 13, 18, 16, 21, 19, 24, 22, 23];
+  const events = [38, 52, 47, 61, 58, 76, 69, 88, 81, 101, 94, 97];
+  const messages = [422, 433, 427, 436, 446, 422, 431, 419, 426, 421, 427, 422];
+
+  const trendTableBody = document.getElementById("trendTableBody");
+  if (trendTableBody) {
+    trendTableBody.innerHTML = weeks.map((week, i) =>
+      `<tr><td>${week}</td><td>${messages[i].toLocaleString()}</td><td>${events[i]}</td><td>${rates[i]}%</td></tr>`
+    ).join("");
+  }
+  const trendTableToggle = document.getElementById("trendTableToggle");
+  const trendTableWrap = document.getElementById("trendTableWrap");
+  if (trendTableToggle && trendTableWrap) {
+    trendTableToggle.addEventListener("click", () => {
+      const open = !trendTableWrap.hidden;
+      trendTableWrap.hidden = open;
+      trendTableToggle.setAttribute("aria-expanded", String(!open));
+      trendTableToggle.textContent = open ? "看数据表" : "收起数据表";
+    });
+  }
+
+  if (!window.echarts) {
+    document.querySelectorAll(".chart").forEach((el) => {
+      el.style.display = "grid";
+      el.style.placeItems = "center";
+      el.style.color = ink3;
+      el.style.fontSize = "12px";
+      el.textContent = "图表库未加载";
+    });
+    return;
+  }
+
+  const tooltipBase = {
+    backgroundColor: ink,
+    borderWidth: 0,
+    padding: [8, 10],
+    textStyle: { color: sheet, fontSize: 11, fontFamily: font, lineHeight: 18 },
+    extraCssText: "border-radius:2px;box-shadow:none;"
+  };
+
+  /* Trend chart */
+  const trendEl = document.getElementById("trendChart");
+  if (trendEl) {
+    const trendChart = echarts.init(trendEl, null, { renderer: "canvas" });
+    trendChart.setOption({
+      animationDuration: 700,
+      animationEasing: "cubicOut",
+      grid: { left: 46, right: 48, top: 46, bottom: 30 },
+      xAxis: {
+        type: "category",
+        data: weeks,
+        boundaryGap: false,
+        axisLine: { lineStyle: { color: ruleStrong } },
+        axisTick: { show: false },
+        axisLabel: { color: ink2, fontSize: 10, fontFamily: font, interval: 1, margin: 12 }
+      },
+      yAxis: {
+        type: "value",
+        min: 0,
+        max: 35,
+        interval: 5,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: { formatter: "{value}%", color: ink2, fontSize: 10, fontFamily: numFont },
+        splitLine: { lineStyle: { color: rule, type: "solid", width: 1 } }
+      },
+      tooltip: Object.assign({}, tooltipBase, {
+        trigger: "axis",
+        axisPointer: { type: "line", lineStyle: { color: ruleStrong, width: 1 } },
+        formatter: (params) => {
+          const i = params[0].dataIndex;
+          return `<b>${weeks[i]} 当周</b><br>破防率 ${rates[i]}%<br>破防事件 ${events[i]} · 消息 ${messages[i]}`;
+        }
+      }),
+      series: [{
+        name: "破防率",
+        type: "line",
+        data: rates,
+        smooth: 0.24,
+        showSymbol: false,
+        symbol: "circle",
+        symbolSize: 8,
+        lineStyle: { width: 2, color: red, cap: "round", join: "round" },
+        itemStyle: { color: red, borderColor: sheet, borderWidth: 2 },
+        areaStyle: { color: red, opacity: 0.07 },
+        emphasis: { focus: "series", scale: 1.2 },
+        endLabel: {
+          show: true,
+          formatter: "{c}%",
+          color: ink,
+          fontFamily: numFont,
+          fontSize: 17,
+          fontWeight: 600,
+          offset: [7, 0]
+        },
+        markLine: {
+          silent: true,
+          symbol: "none",
+          data: [
+            {
+              yAxis: 12,
+              lineStyle: { color: ink2, type: "dashed", width: 1.5 },
+              label: { formatter: "基线 12%", position: "insideStartTop", rotate: 0, color: ink2, fontSize: 10, fontFamily: font, padding: [0, 0, 4, 2] }
+            },
+            {
+              xAxis: "10/06",
+              lineStyle: { color: ruleStrong, type: "dashed", width: 1.5 },
+              label: { formatter: "GPT-6.2 首用", position: "insideEndTop", rotate: 0, align: "left", color: ink2, fontSize: 10, fontFamily: font, padding: [0, 2, 2, 3] }
+            },
+            {
+              xAxis: "11/10",
+              lineStyle: { color: ruleStrong, type: "dashed", width: 1.5 },
+              label: { formatter: "Opus 5.5 首用", position: "insideEndTop", rotate: 0, align: "left", color: ink2, fontSize: 10, fontFamily: font, padding: [0, 2, 2, 3] }
+            }
+          ]
+        }
+      }]
+    });
+    window.addEventListener("resize", () => trendChart.resize());
+  }
+
+  /* Heatmap: weekday x hour */
+  const heatEl = document.getElementById("heatChart");
+  if (heatEl) {
+    const days = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+    const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+    const heatData = [];
+    for (let d = 0; d < 7; d += 1) {
+      for (let h = 0; h < 24; h += 1) {
+        let v = 1 + ((d * 7 + h * 3) % 3);
+        if (h >= 20 || h <= 1) v += 3;
+        if (d >= 2 && d <= 4 && h >= 21) v += 4;
+        if (d >= 5 && h >= 14 && h <= 17) v += 3;
+        if (h >= 2 && h <= 7) v = Math.max(0, v - 3);
+        if (d === 2 && h === 22) v = 14;
+        heatData.push({
+          value: [h, d, v],
+          itemStyle: d === 2 && h === 22 ? { borderColor: red, borderWidth: 2 } : undefined
+        });
+      }
+    }
+
+    const heatChart = echarts.init(heatEl, null, { renderer: "canvas" });
+    heatChart.setOption({
+      animationDuration: 600,
+      grid: { left: 44, right: 10, top: 10, bottom: 26 },
+      xAxis: {
+        type: "category",
+        data: hours,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        splitArea: { show: false },
+        axisLabel: { color: ink2, fontSize: 9, interval: 2, fontFamily: numFont, margin: 8 }
+      },
+      yAxis: {
+        type: "category",
+        data: days,
+        inverse: true,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        splitArea: { show: false },
+        axisLabel: { color: ink2, fontSize: 10, fontFamily: font, margin: 10 }
+      },
+      visualMap: {
+        min: 0,
+        max: 14,
+        show: false,
+        inRange: { color: ["#F4E5E0", "#E7C4BB", "#D69A8C", "#C26A59", "#A83B2C", "#8B1D13"] }
+      },
+      tooltip: Object.assign({}, tooltipBase, {
+        formatter: (p) => `${days[p.value[1]]} ${String(p.value[0]).padStart(2, "0")}:00<br>${p.value[2]} 次破防`
+      }),
+      series: [{
+        type: "heatmap",
+        data: heatData,
+        itemStyle: { borderColor: panel, borderWidth: 2, borderRadius: 2 },
+        emphasis: { itemStyle: { borderColor: ink, borderWidth: 2 } },
+        label: { show: false }
+      }]
+    });
+    window.addEventListener("resize", () => heatChart.resize());
+
+    const heatTableBody = document.getElementById("heatTableBody");
+    if (heatTableBody) {
+      const buckets = [
+        { name: "凌晨 0–5", from: 0, to: 5 },
+        { name: "上午 6–11", from: 6, to: 11 },
+        { name: "下午 12–17", from: 12, to: 17 },
+        { name: "傍晚 18–21", from: 18, to: 21 },
+        { name: "深夜 22–23", from: 22, to: 23 }
+      ];
+      heatTableBody.innerHTML = buckets.map((bucket) => {
+        const cells = days.map((_, d) => {
+          let sum = 0;
+          for (let h = bucket.from; h <= bucket.to; h += 1) {
+            sum += heatData[d * 24 + h].value[2];
+          }
+          return `<td>${sum}</td>`;
+        }).join("");
+        return `<tr><td>${bucket.name}</td>${cells}</tr>`;
+      }).join("");
+    }
+  }
+
+  /* Nav active state */
+  const navLinks = Array.from(document.querySelectorAll(".nav a"));
+  const sections = navLinks
+    .map((link) => document.querySelector(link.getAttribute("href")))
+    .filter(Boolean);
+
+  if (sections.length) {
+    const setActive = () => {
+      const marker = window.scrollY + Math.min(window.innerHeight * 0.35, 260);
+      let current = sections[0];
+      sections.forEach((section) => {
+        if (section.offsetTop <= marker) current = section;
+      });
+      navLinks.forEach((link) => {
+        link.classList.toggle("active", link.getAttribute("href") === `#${current.id}`);
+      });
+    };
+    window.addEventListener("scroll", setActive, { passive: true });
+    window.addEventListener("resize", setActive);
+    setActive();
+  }
+})();
+</script>
+</body>
+</html>

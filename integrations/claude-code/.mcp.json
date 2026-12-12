@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "rage": {
+      "command": "rage-mcp",
+      "args": []
+    }
+  }
+}

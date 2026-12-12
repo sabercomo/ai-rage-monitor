@@ -1,0 +1,18 @@
+.data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+dist/
+build/
+.build/
+target/
+node_modules/
+artifacts/
+.DS_Store
+
+# per-machine Claude Code preview config
+.claude/

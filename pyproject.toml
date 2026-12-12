@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-rage-monitor"
+version = "0.1.0"
+description = "Local-first Chinese-first AI conversation rage monitor"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Mercury" }]
+dependencies = []
+
+[project.scripts]
+rage = "rage.cli:main"
+rage-mcp = "rage.mcp_server:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+rage = [
+  "data/*.json",
+  "web/*.html",
+  "web/*.css",
+  "web/*.js",
+  "web/vendor/*.js",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

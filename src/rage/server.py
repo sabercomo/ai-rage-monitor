@@ -1,0 +1,558 @@
+"""Local HTTP daemon for the menu bar / tray shells.
+
+Binds 127.0.0.1 on a random port, writes runtime.json (0600) with the port and
+token, and serves the compact panel, the full report and a small JSON API.
+No external network access.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import signal
+import sys
+import threading
+import time
+import webbrowser
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+from . import pipeline, query, semantic, store
+from .aggregate import summary as build_summary
+from .lexicon import Lexicon
+from .text import redact, shorten
+
+WEB_DIR = Path(__file__).resolve().parent / "web"
+RUNTIME_NAME = "runtime.json"
+VERSION = "0.1.0"
+STATIC_FILES = {
+    "/static/report.css": ("report.css", "text/css; charset=utf-8"),
+    "/static/report.js": ("report.js", "text/javascript; charset=utf-8"),
+    "/static/compact.js": ("compact.js", "text/javascript; charset=utf-8"),
+    "/static/vendor/tailwindcss.js": (
+        "vendor/tailwindcss.js",
+        "text/javascript; charset=utf-8",
+    ),
+}
+
+
+def runtime_path_for(db_path: str | Path) -> Path:
+    return Path(db_path).expanduser().parent / RUNTIME_NAME
+
+
+def read_runtime(db_path: str | Path) -> dict[str, Any] | None:
+    path = runtime_path_for(db_path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict) or "port" not in data or "token" not in data:
+        return None
+    return data
+
+
+def runtime_alive(data: dict[str, Any] | None) -> bool:
+    if not data:
+        return False
+    pid = data.get("pid")
+    if not isinstance(pid, int):
+        return False
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def _write_runtime(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.chmod(temp, 0o600)
+    os.replace(temp, path)
+
+
+def _local_midnight_utc() -> datetime:
+    local = datetime.now().astimezone()
+    start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    return start.astimezone(timezone.utc)
+
+
+def _count_events_since(conn, cutoff: datetime) -> int:
+    row = conn.execute(
+        """
+        SELECT COUNT(*) AS n
+        FROM scores s JOIN messages m ON m.id = s.message_id
+        WHERE s.is_event = 1 AND m.ts >= ?
+        """,
+        (cutoff.isoformat(),),
+    ).fetchone()
+    return int(row["n"] or 0) if row else 0
+
+
+def _sparkline(conn) -> list[int]:
+    today = _local_midnight_utc()
+    values: list[int] = []
+    for offset in range(6, -1, -1):
+        start = today - timedelta(days=offset)
+        end = start + timedelta(days=1)
+        row = conn.execute(
+            """
+            SELECT COUNT(*) AS n
+            FROM scores s JOIN messages m ON m.id = s.message_id
+            WHERE s.is_event = 1 AND m.ts >= ? AND m.ts < ?
+            """,
+            (start.isoformat(), end.isoformat()),
+        ).fetchone()
+        values.append(int(row["n"] or 0) if row else 0)
+    return values
+
+
+def _latest_case(conn) -> dict[str, Any] | None:
+    row = conn.execute(
+        """
+        SELECT m.id
+        FROM scores s JOIN messages m ON m.id = s.message_id
+        WHERE s.is_event = 1
+        ORDER BY COALESCE(m.ts, '') DESC
+        LIMIT 1
+        """
+    ).fetchone()
+    if not row:
+        return None
+    case = query.get_case(conn, str(row["id"]), context=0)
+    if case:
+        case["excerpt"] = shorten(case.get("text") or "", 200)
+    return case
+
+
+def _previous_week_rate(weeks: list[dict[str, Any]], latest_week: str | None) -> float | None:
+    ordered = [week for week in weeks if week.get("week_start")]
+    current = next((i for i, week in enumerate(ordered) if week["week_start"] == latest_week), None)
+    if current is None or current == 0:
+        return None
+    return float(ordered[current - 1].get("rate") or 0.0)
+
+
+def compact_summary(conn, *, redact_text: bool = False) -> dict[str, Any]:
+    labels = Lexicon.load().labels
+    data = build_summary(conn, days=7, labels=labels, top_n=5)
+    now = datetime.now(timezone.utc)
+    data["today_events"] = _count_events_since(conn, _local_midnight_utc())
+    data["last_hour_events"] = _count_events_since(conn, now - timedelta(hours=1))
+    data["sparkline"] = _sparkline(conn)
+    previous = _previous_week_rate(data.get("weekly") or [], data.get("latest_week"))
+    data["previous_week_rate"] = previous
+    data["delta_rate"] = (
+        round(float(data.get("latest_week_rate") or 0.0) - previous, 2)
+        if previous is not None
+        else None
+    )
+    data["latest_case"] = _latest_case(conn)
+    if redact_text:
+        _redact_summary(data)
+        latest = data.get("latest_case")
+        if latest:
+            latest["text"] = redact(latest.get("text") or "")
+            latest["excerpt"] = redact(latest.get("excerpt") or "")
+            latest["prev_assistant_text"] = redact(latest.get("prev_assistant_text") or "")
+    return data
+
+
+def report_summary(conn, *, days: int | None, top_n: int, redact_text: bool = False) -> dict[str, Any]:
+    labels = Lexicon.load().labels
+    data = build_summary(conn, days=days, labels=labels, top_n=top_n)
+    if redact_text:
+        _redact_summary(data)
+    return data
+
+
+def _redact_summary(data: dict[str, Any]) -> None:
+    for case in data.get("top_cases") or []:
+        case["text"] = redact(case.get("text") or "")
+        case["excerpt"] = redact(case.get("excerpt") or "")
+        case["prev_assistant_text"] = redact(case.get("prev_assistant_text") or "")
+
+
+class RageHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, address, handler, *, db_path: Path, token: str):
+        super().__init__(address, handler)
+        self.db_path = db_path
+        self.token = token
+
+
+class Handler(BaseHTTPRequestHandler):
+    server: RageHTTPServer
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt: str, *args: Any) -> None:
+        print(f"[rage-serve] {self.address_string()} {fmt % args}", file=sys.stderr)
+
+    # ---------- helpers ----------
+
+    def _query(self) -> dict[str, str]:
+        return {key: values[0] for key, values in parse_qs(urlparse(self.path).query).items()}
+
+    def _authorized(self) -> bool:
+        token = self._query().get("token")
+        if not token:
+            token = self.headers.get("X-Rage-Token")
+        if not token:
+            auth = self.headers.get("Authorization", "")
+            if auth.startswith("Bearer "):
+                token = auth[7:].strip()
+        return bool(token) and secrets.compare_digest(token, self.server.token)
+
+    def _send(self, body: bytes, content_type: str, status: int = 200) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, payload: Any, status: int = 200) -> None:
+        body = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
+        self._send(body, "application/json; charset=utf-8", status)
+
+    def _error(self, status: int, message: str) -> None:
+        self._json({"error": message}, status)
+
+    def _read_json(self) -> dict[str, Any]:
+        length = int(self.headers.get("Content-Length") or 0)
+        if not length:
+            return {}
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return {}
+        return payload if isinstance(payload, dict) else {}
+
+    def _connect(self):
+        return store.connect(self.server.db_path)
+
+    # ---------- routes ----------
+
+    def do_GET(self) -> None:  # noqa: N802
+        path = urlparse(self.path).path
+        if path == "/health":
+            self._json({"ok": True, "version": VERSION})
+            return
+        if path in {"/", "/report"}:
+            self._serve_file("report.html", "text/html; charset=utf-8")
+            return
+        if path == "/compact":
+            self._serve_file("compact.html", "text/html; charset=utf-8")
+            return
+        if path in STATIC_FILES:
+            filename, content_type = STATIC_FILES[path]
+            self._serve_file(filename, content_type)
+            return
+        if path == "/events":
+            if not self._authorized():
+                self._error(401, "unauthorized")
+                return
+            self._serve_events()
+            return
+        if path.startswith("/api/"):
+            if not self._authorized():
+                self._error(401, "unauthorized")
+                return
+            self._serve_api(path)
+            return
+        self._error(404, "not found")
+
+    def do_POST(self) -> None:  # noqa: N802
+        path = urlparse(self.path).path
+        if path == "/api/scan":
+            if not self._authorized():
+                self._error(401, "unauthorized")
+                return
+            self._scan()
+            return
+        if path == "/api/ingest":
+            if not self._authorized():
+                self._error(401, "unauthorized")
+                return
+            payload = self._read_json()
+            try:
+                result = pipeline.ingest_turn(self.server.db_path, payload)
+            except Exception as exc:
+                print(f"[rage-serve] ingest error: {exc}", file=sys.stderr)
+                self._error(400, str(exc))
+                return
+            if result is None:
+                self._error(400, "user_text is required")
+                return
+            self._json(result)
+            return
+        if path == "/api/index":
+            if not self._authorized():
+                self._error(401, "unauthorized")
+                return
+            payload = self._read_json()
+            conn = self._connect()
+            try:
+                result = semantic.build_index(
+                    conn,
+                    limit=payload.get("limit"),
+                    batch=int(payload.get("batch") or 16),
+                )
+            except Exception as exc:
+                self._error(400, str(exc))
+                return
+            finally:
+                conn.close()
+            self._json(result)
+            return
+        self._error(404, "not found")
+
+    def _serve_file(self, filename: str, content_type: str) -> None:
+        target = (WEB_DIR / filename).resolve()
+        if not str(target).startswith(str(WEB_DIR.resolve())) or not target.exists():
+            self._error(404, "not found")
+            return
+        self._send(target.read_bytes(), content_type)
+
+    def _serve_api(self, path: str) -> None:
+        params = self._query()
+        redact_text = params.get("redact") in {"1", "true", "yes"}
+        try:
+            if path == "/api/summary":
+                days = None if params.get("period") == "all" else int(
+                    str(params.get("period", "7d")).rstrip("d") or 7
+                )
+                conn = self._connect()
+                try:
+                    if params.get("compact") == "1":
+                        data = compact_summary(conn, redact_text=redact_text)
+                    else:
+                        data = report_summary(
+                            conn,
+                            days=days,
+                            top_n=min(int(params.get("top_cases", 12)), 50),
+                            redact_text=redact_text,
+                        )
+                finally:
+                    conn.close()
+                self._json(data)
+                return
+            if path == "/api/status":
+                conn = self._connect()
+                try:
+                    run = conn.execute(
+                        "SELECT id, started_at, finished_at, counts FROM scan_runs ORDER BY id DESC LIMIT 1"
+                    ).fetchone()
+                    counts = store.db_counts(conn)
+                    embeddings = semantic.index_status(conn)
+                finally:
+                    conn.close()
+                self._json(
+                    {
+                        "db": str(self.server.db_path),
+                        "version": VERSION,
+                        "last_scan": dict(run) if run else None,
+                        "counts": counts,
+                        "embeddings": embeddings,
+                    }
+                )
+                return
+            if path == "/api/search":
+                text = params.get("q", "").strip()
+                if not text:
+                    self._error(400, "q is required")
+                    return
+                days = None if params.get("period") == "all" else int(
+                    str(params.get("period", "30d")).rstrip("d") or 30
+                )
+                conn = self._connect()
+                try:
+                    if params.get("semantic") in {"1", "true"}:
+                        payload = semantic.search(
+                            conn,
+                            text,
+                            source=params.get("source") or None,
+                            days=days,
+                            limit=min(int(params.get("limit", 20)), 100),
+                        )
+                        if params.get("events_only") in {"1", "true"}:
+                            payload["results"] = [
+                                item for item in payload["results"] if item.get("is_event")
+                            ]
+                    else:
+                        results = query.search(
+                            conn,
+                            text,
+                            source=params.get("source") or None,
+                            days=days,
+                            events_only=params.get("events_only") in {"1", "true"},
+                            limit=min(int(params.get("limit", 20)), 100),
+                        )
+                        payload = {"query": text, "mode": "keyword", "results": results}
+                finally:
+                    conn.close()
+                if redact_text:
+                    for item in payload["results"]:
+                        item["excerpt"] = redact(item.get("excerpt") or "")
+                payload["count"] = len(payload["results"])
+                self._json(payload)
+                return
+            if path == "/api/case":
+                message_id = params.get("id", "").strip()
+                if not message_id:
+                    self._error(400, "id is required")
+                    return
+                conn = self._connect()
+                try:
+                    case = query.get_case(
+                        conn,
+                        message_id,
+                        context=min(int(params.get("context", 3)), 8),
+                        redact_text=redact_text,
+                    )
+                finally:
+                    conn.close()
+                if case is None:
+                    self._error(404, "case not found")
+                    return
+                self._json(case)
+                return
+            if path == "/api/explain":
+                message_id = params.get("id", "").strip()
+                if not message_id:
+                    self._error(400, "id is required")
+                    return
+                conn = self._connect()
+                try:
+                    data = query.explain(conn, message_id, labels=Lexicon.load().labels)
+                finally:
+                    conn.close()
+                if data is None:
+                    self._error(404, "message not found")
+                    return
+                if redact_text:
+                    data["text_excerpt"] = redact(data.get("text_excerpt") or "")
+                self._json(data)
+                return
+            self._error(404, "not found")
+        except ValueError as exc:
+            self._error(400, str(exc))
+        except Exception as exc:  # keep the daemon alive
+            print(f"[rage-serve] api error: {exc}", file=sys.stderr)
+            self._error(500, str(exc))
+
+    def _scan(self) -> None:
+        payload = self._read_json()
+        sources = str(payload.get("sources") or "claude_code,codex")
+        sources_list = [item.strip() for item in sources.split(",") if item.strip()]
+        paths: dict[str, Any] = {}
+        defaults = {
+            "claude_code": Path.home() / ".claude" / "projects",
+            "codex": Path.home() / ".codex",
+        }
+        for source in sources_list:
+            value = payload.get(source) or payload.get(f"{source}_path")
+            if value:
+                paths[source] = Path(str(value)).expanduser()
+            elif source in defaults:
+                paths[source] = defaults[source]
+        try:
+            result = pipeline.scan(
+                self.server.db_path,
+                sources=sources_list,
+                paths=paths,
+                reset=bool(payload.get("reset")),
+                max_files=payload.get("max_files"),
+            )
+        except Exception as exc:
+            self._error(500, str(exc))
+            return
+        self._json(result)
+
+    def _serve_events(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+
+        def chunk(data: bytes) -> None:
+            self.wfile.write(f"{len(data):X}\r\n".encode("ascii") + data + b"\r\n")
+            self.wfile.flush()
+
+        last_mtime = 0.0
+        next_ping = time.time() + 15
+        try:
+            chunk(b"retry: 5000\n\n")
+            while True:
+                try:
+                    mtime = self.server.db_path.stat().st_mtime
+                except OSError:
+                    mtime = 0.0
+                if mtime != last_mtime:
+                    last_mtime = mtime
+                    payload = json.dumps(
+                        {"changed": True, "ts": datetime.now(timezone.utc).isoformat()},
+                        ensure_ascii=False,
+                    )
+                    chunk(f"event: summary\ndata: {payload}\n\n".encode("utf-8"))
+                if time.time() >= next_ping:
+                    chunk(b": ping\n\n")
+                    next_ping = time.time() + 15
+                time.sleep(3)
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
+
+def serve(
+    db_path: str | Path | None = None,
+    *,
+    port: int = 0,
+    open_browser: bool = False,
+) -> None:
+    db_path = Path(db_path).expanduser() if db_path else store.default_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    token = secrets.token_urlsafe(24)
+    httpd = RageHTTPServer(("127.0.0.1", port), Handler, db_path=db_path, token=token)
+    actual_port = httpd.server_address[1]
+    runtime = {
+        "port": actual_port,
+        "token": token,
+        "pid": os.getpid(),
+        "db": str(db_path),
+        "version": VERSION,
+        "started_at": datetime.now(timezone.utc).isoformat(),
+    }
+    runtime_path = runtime_path_for(db_path)
+    _write_runtime(runtime_path, runtime)
+    url = f"http://127.0.0.1:{actual_port}/?token={token}"
+    print(json.dumps({**runtime, "url": url, "runtime": str(runtime_path)}, ensure_ascii=False))
+    sys.stdout.flush()
+    if open_browser:
+        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+
+    def shutdown(_signum, _frame):
+        threading.Thread(target=httpd.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, shutdown)
+    try:
+        signal.signal(signal.SIGINT, shutdown)
+    except ValueError:
+        pass
+    try:
+        httpd.serve_forever(poll_interval=0.5)
+    finally:
+        httpd.server_close()
+        try:
+            current = read_runtime(db_path)
+            if current and current.get("pid") == os.getpid():
+                runtime_path.unlink(missing_ok=True)
+        except OSError:
+            pass

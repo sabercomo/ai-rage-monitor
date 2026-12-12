@@ -1,0 +1,1130 @@
+<!doctype html>
+<html lang="zh-CN" data-style="fun">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Rage Monitor · Windows 托盘形态样稿</title>
+<style>
+  :root {
+    --page: #E8E4DB;
+    --card: #FFFDF6;
+    --card-soft: #FFF8E7;
+    --ink: #141414;
+    --ink-2: #404040;
+    --muted: #74746E;
+    --yellow: #FFD400;
+    --red: #E61C24;
+    --red-deep: #A80B12;
+    --orange: #FF5E1A;
+    --cyan: #00C2FF;
+    --teal: #0E8F6E;
+    --line: #D8D3C6;
+    --sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    --num: "DIN Alternate", "Impact", "Arial Black", "Helvetica Neue", var(--sans);
+    --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--sans);
+    background-color: var(--page);
+    background-image: radial-gradient(rgba(20, 20, 20, .075) 1px, transparent 1px);
+    background-size: 18px 18px;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  ::selection { background: var(--yellow); }
+  :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  code {
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: #F1EEE7;
+    font-family: var(--mono);
+    font-size: .92em;
+  }
+
+  .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .bean-svg { display: block; width: 100%; height: 100%; }
+
+  .board { max-width: 1320px; margin: 0 auto; padding: 28px 28px 48px; }
+  .board-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 20px;
+  }
+  .eyebrow { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+  h1 {
+    margin: 6px 0 8px;
+    font-size: clamp(28px, 4vw, 44px);
+    font-weight: 900;
+    line-height: 1.08;
+    letter-spacing: -.035em;
+  }
+  .board-head p {
+    max-width: 64ch;
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .board-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .control-label { color: var(--muted); font-size: 10px; font-weight: 700; }
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    background: #D8D4C9;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .seg button {
+    padding: 5px 14px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .seg button.on { background: var(--yellow); }
+  .reset-btn {
+    padding: 4px 9px;
+    border: 1.5px solid var(--ink);
+    border-radius: 6px;
+    background: var(--card);
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .reset-btn:hover { background: var(--yellow); }
+  .platform-link { color: var(--ink-2); font-size: 10px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+  .platform-link:hover { color: var(--red); }
+
+  /* ---------- simulated desktop ---------- */
+  .stage {
+    position: relative;
+    max-width: 1240px;
+    min-height: 700px;
+    margin: 0 auto;
+    overflow: hidden;
+    border: 2px solid var(--ink);
+    border-radius: 24px;
+    box-shadow: 10px 10px 0 rgba(20, 20, 20, .14);
+    background: #EFE9DF;
+  }
+  .wallpaper {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(900px 620px at 16% 18%, rgba(40, 142, 255, .88) 0, transparent 58%),
+      radial-gradient(820px 600px at 84% 28%, rgba(126, 72, 255, .62) 0, transparent 58%),
+      linear-gradient(135deg, #06152E 0%, #0A2B5C 48%, #061226 100%);
+  }
+  .wallpaper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(20, 20, 20, .12) 1px, transparent 1px);
+    background-size: 22px 22px;
+    opacity: .28;
+  }
+
+  .mac-menubar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 30px;
+    padding: 0 14px;
+    border-bottom: 1px solid rgba(20, 20, 20, .12);
+    background: rgba(255, 255, 255, .62);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    font-size: 12px;
+  }
+  .mb-left, .mb-right { display: flex; align-items: center; gap: 14px; }
+  .mb-left { color: var(--ink-2); }
+  .mb-left .finder { color: var(--ink); font-weight: 900; }
+  .mb-glyph { color: var(--ink-2); font-size: 12px; }
+  .mb-clock { color: var(--ink-2); font-family: var(--mono); font-size: 10px; }
+  .rage-mb {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border: 1.5px solid rgba(20, 20, 20, .45);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, .92);
+    font-family: var(--num);
+    font-size: 12px;
+    font-weight: 900;
+    transition: background .12s, border-color .12s;
+  }
+  .rage-mb:hover { background: var(--yellow); border-color: var(--ink); }
+  .rage-mb.active { background: var(--yellow); border-color: var(--ink); box-shadow: 0 1px 0 rgba(0,0,0,.18); }
+  .bean-mini { display: block; width: 17px; height: 17px; }
+  .mb-pin { color: var(--red); font-size: 9px; line-height: 1; }
+
+  /* ---------- Windows taskbar ---------- */
+  .win-taskbar {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    height: 46px;
+    padding: 0 10px;
+    border-top: 1px solid rgba(255, 255, 255, .14);
+    background: rgba(24, 24, 27, .82);
+    color: #fff;
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+  }
+  .win-apps { position: absolute; left: 50%; display: flex; align-items: center; gap: 2px; transform: translateX(-50%); }
+  .win-app {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #fff;
+    font-size: 16px;
+    line-height: 1;
+  }
+  .win-app:hover { background: rgba(255, 255, 255, .14); }
+  .win-start .start-grid { display: grid; grid-template-columns: 7px 7px; grid-template-rows: 7px 7px; gap: 2px; }
+  .win-start .start-grid i { display: block; border-radius: 1px; background: #5AB0FF; }
+  .win-app.vs { color: #4BA3FF; font-size: 12px; font-weight: 900; }
+  .win-app.edge { color: #6BD5FF; font-weight: 900; }
+  .win-tray { display: flex; align-items: center; gap: 7px; margin-left: auto; font-size: 11px; }
+  .win-tray-glyph { color: rgba(255, 255, 255, .86); font-size: 12px; }
+  .win-battery {
+    display: inline-flex;
+    align-items: center;
+    width: 19px;
+    height: 9px;
+    padding: 1px;
+    border: 1px solid rgba(255, 255, 255, .8);
+    border-radius: 2px;
+  }
+  .win-battery i { display: block; width: 12px; height: 100%; border-radius: 1px; background: #fff; }
+  .win-clock {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    padding: 0 4px;
+    font-family: var(--mono);
+    font-size: 9px;
+    line-height: 1.15;
+  }
+  .win-clock b { font-weight: 500; }
+  .win-clock small { color: rgba(255, 255, 255, .74); font-size: 8px; }
+  .win-rage {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+  }
+  .win-rage:hover, .win-rage.active { border-color: rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .14); }
+  .tray-bean { position: relative; display: block; width: 22px; height: 22px; }
+  .tray-badge {
+    position: absolute;
+    top: -4px;
+    right: -5px;
+    display: grid;
+    place-items: center;
+    min-width: 13px;
+    height: 13px;
+    padding: 0 3px;
+    border: 1.5px solid #18181B;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-family: var(--num);
+    font-size: 7px;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .tray-pin { position: absolute; right: -2px; bottom: -2px; color: var(--yellow); font-size: 8px; text-shadow: 0 0 2px #000; }
+  .tray-tip {
+    position: absolute;
+    right: 0;
+    bottom: 38px;
+    display: none;
+    padding: 5px 8px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 5px;
+    background: rgba(20, 20, 22, .94);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .win-rage:hover .tray-tip, .win-rage:focus-visible .tray-tip { display: block; }
+
+  /* ---------- Magpie plugin window ---------- */
+  .magpie-window {
+    position: absolute;
+    top: 64px;
+    left: 44px;
+    z-index: 4;
+    width: 430px;
+    overflow: hidden;
+    border: 2px solid var(--ink);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: 8px 8px 0 rgba(20, 20, 20, .16);
+  }
+  .window-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 10px;
+    border-bottom: 1.5px solid var(--ink);
+    background: #F3F0E7;
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .traffic { display: flex; gap: 4px; }
+  .traffic i {
+    display: block;
+    width: 8px;
+    height: 8px;
+    border: 1px solid var(--ink);
+    border-radius: 50%;
+    background: #D0CCC1;
+  }
+  .traffic i:first-child { background: #FF6058; }
+  .traffic i:nth-child(2) { background: #FFBD2E; }
+  .traffic i:nth-child(3) { background: #28C840; }
+  .win-title { color: var(--ink-2); }
+  .win-badge {
+    margin-left: auto;
+    padding: 1px 6px;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    background: var(--yellow);
+    font-size: 9px;
+  }
+  .win-bar .win-badge { margin-left: 8px; }
+  .win-caption-buttons { display: flex; gap: 10px; margin-left: auto; color: var(--ink-2); font-size: 10px; }
+  .win-caption-buttons i { font-style: normal; }
+  .magpie-grid { display: grid; grid-template-columns: 92px minmax(0, 1fr); min-height: 330px; }
+  .magpie-side {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 0;
+    border-right: 1px solid var(--line);
+    background: #F7F4EC;
+  }
+  .side-brand { padding: 0 10px 8px; color: var(--ink-2); font-size: 10px; font-weight: 900; }
+  .side-item {
+    padding: 6px 10px;
+    border-left: 2px solid transparent;
+    color: var(--ink-2);
+    font-size: 11px;
+  }
+  .side-item.active { border-left-color: var(--red); background: var(--card); color: var(--ink); font-weight: 800; }
+  .side-foot { margin-top: auto; padding: 10px; color: var(--muted); font-size: 9px; line-height: 1.5; }
+  .magpie-main { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
+  .chat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+    font-size: 11px;
+    font-weight: 900;
+  }
+  .tool-chip {
+    padding: 1px 5px;
+    border: 1px solid var(--ink);
+    border-radius: 4px;
+    background: var(--yellow);
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+  }
+  .chat-bubble { padding: 8px 10px; border-radius: 10px; font-size: 11px; line-height: 1.55; }
+  .chat-bubble.user { align-self: flex-end; max-width: 92%; background: #EEE9DE; }
+  .chat-bubble.ai { border: 1px solid #E8D36A; background: #FFF6D6; }
+  .tool-line { margin-bottom: 5px; color: var(--muted); font-size: 9px; }
+  .tool-line span { color: var(--red); font-weight: 900; }
+  .chat-case {
+    margin-top: 6px;
+    padding: 7px 8px;
+    border: 1.5px solid var(--ink);
+    border-radius: 8px;
+    background: var(--card);
+  }
+  .chat-case b { display: block; margin-bottom: 3px; font-family: var(--mono); font-size: 9px; }
+  .chat-case p { margin: 0; font-size: 11px; line-height: 1.5; }
+  .chat-case mark { background: var(--yellow); }
+  .chat-case span { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; }
+  .chat-input {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #FAF8F2;
+    color: var(--muted);
+    font-size: 10px;
+  }
+  .chat-input kbd {
+    padding: 1px 4px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: #EEE9DE;
+    font-family: var(--mono);
+    font-size: 9px;
+  }
+  .magpie-foot {
+    padding: 6px 10px;
+    border-top: 1px solid var(--line);
+    background: #FBF9F3;
+    color: var(--muted);
+    font-size: 9px;
+  }
+
+  /* ---------- menu bar rage panel ---------- */
+  .rage-panel {
+    position: absolute;
+    top: auto;
+    right: 14px;
+    bottom: 62px;
+    z-index: 6;
+    width: 400px;
+    border: 3px solid var(--ink);
+    border-radius: 18px;
+    background: var(--card);
+    box-shadow: 10px 10px 0 var(--ink);
+    transition: bottom .22s ease, box-shadow .22s ease, transform .18s ease, opacity .18s ease;
+  }
+  .rage-panel.pinned { top: auto; bottom: 72px; box-shadow: 14px 14px 0 rgba(20, 20, 20, .22); }
+  .rage-panel.is-hidden { opacity: 0; transform: translateY(-8px) scale(.985); pointer-events: none; }
+  .panel-clip {
+    overflow: hidden;
+    border-radius: 15px;
+    background: var(--card);
+  }
+  .popover-arrow { position: absolute; top: auto; right: 64px; bottom: -12px; z-index: 8; width: 0; height: 0; border-top: 12px solid var(--ink); border-right: 10px solid transparent; border-left: 10px solid transparent; }
+  .popover-arrow::after {
+    content: "";
+    position: absolute;
+    right: -7px;
+    bottom: 4px;
+    width: 0;
+    height: 0;
+    border-top: 9px solid var(--card);
+    border-right: 7px solid transparent;
+    border-left: 7px solid transparent;
+  }
+  .hazard-strip {
+    height: 8px;
+    border-bottom: 2px solid var(--ink);
+    background: repeating-linear-gradient(-45deg, var(--yellow) 0 10px, var(--ink) 10px 20px);
+  }
+  .pinned-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-bottom: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--yellow);
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .pinned-bar .grip { color: rgba(255, 255, 255, .6); font-size: 12px; letter-spacing: 2px; }
+  .pinned-bar button {
+    margin-left: auto;
+    padding: 1px 7px;
+    border: 1px solid var(--yellow);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--yellow);
+    font-size: 9px;
+    font-weight: 800;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 2px solid var(--ink);
+    background: var(--card-soft);
+  }
+  .panel-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand-bean { width: 28px; height: 28px; flex-shrink: 0; }
+  .brand-mark { display: none; width: 22px; height: 22px; border: 1px solid #DADADA; border-radius: 50%; background: #fff; position: relative; flex-shrink: 0; }
+  .brand-mark::after { content: ""; position: absolute; left: 5px; right: 5px; top: 10px; height: 2px; background: var(--red); transform: rotate(-35deg); }
+  .panel-brand b { display: block; font-size: 13px; font-weight: 900; line-height: 1.1; }
+  .panel-brand small { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; }
+  .panel-tools { display: flex; gap: 5px; }
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 27px;
+    height: 27px;
+    padding: 0;
+    border: 1.5px solid var(--ink);
+    border-radius: 6px;
+    background: var(--card);
+    font-size: 12px;
+    line-height: 1;
+  }
+  .icon-btn:hover, .icon-btn.is-on { background: var(--yellow); }
+  .icon-btn.is-on { color: var(--red); }
+  .panel-body { display: flex; flex-direction: column; gap: 9px; padding: 11px 14px 10px; }
+  .hero { padding-bottom: 9px; border-bottom: 1.5px dashed var(--ink); }
+  .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .hero-label { font-size: 11px; font-weight: 800; }
+  .status-pill {
+    padding: 2px 6px;
+    border: 1px solid var(--red);
+    border-radius: 4px;
+    background: #FFF0F0;
+    color: var(--red);
+    font-size: 9px;
+    font-weight: 800;
+  }
+  .hero-line { display: flex; align-items: flex-end; gap: 6px; margin-top: 2px; }
+  .big-score {
+    color: var(--red);
+    font-family: var(--num);
+    font-size: 72px;
+    font-weight: 900;
+    line-height: .86;
+    letter-spacing: -.04em;
+    text-shadow: 3px 3px 0 var(--ink);
+    font-variant-numeric: proportional-nums;
+  }
+  .den { padding-bottom: 5px; color: var(--muted); font-family: var(--num); font-size: 18px; font-weight: 800; }
+  .hero-bean { width: 58px; height: 58px; margin-left: auto; transform: rotate(4deg); }
+  .hero-delta { margin: 5px 0 0; color: var(--ink-2); font-size: 10px; line-height: 1.5; }
+  .hero-delta b { color: var(--red); }
+  .bean-scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-top: 7px; }
+  .bean-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 2px 1px;
+    border: 1.5px solid var(--ink);
+    border-radius: 6px;
+    background: #FFF8E7;
+    opacity: .48;
+  }
+  .bean-step i { font-size: 14px; font-style: normal; line-height: 1; }
+  .bean-step small { color: var(--ink-2); font-size: 7.5px; font-weight: 700; }
+  .bean-step.active { background: var(--yellow); box-shadow: 2px 2px 0 var(--ink); opacity: 1; }
+  .simple-gauge { display: none; margin-top: 9px; }
+  .simple-gauge-track { height: 8px; overflow: hidden; border: 1px solid #DADADA; border-radius: 999px; background: #F1EEE7; }
+  .simple-gauge-fill { width: var(--v); height: 100%; border-radius: 999px; background: var(--red); }
+  .simple-gauge-labels { display: flex; justify-content: space-between; margin-top: 4px; color: var(--muted); font-size: 9px; }
+  .simple-gauge-labels .hot { color: var(--red); }
+  .today { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .today-stat { display: flex; flex-direction: column; gap: 1px; }
+  .today-stat b { font-family: var(--num); font-size: 18px; line-height: 1; font-weight: 900; }
+  .today-stat b.up { color: var(--red); }
+  .today-stat span { color: var(--muted); font-size: 8px; }
+  .spark { width: 94px; height: 28px; margin-left: auto; overflow: visible; }
+  .mini-board { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; font-size: 10px; font-weight: 900; }
+  .link-mini { color: var(--ink-2); font-size: 9px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+  .link-mini:hover { color: var(--red); }
+  .mini-row {
+    display: grid;
+    grid-template-columns: 19px minmax(0, 1fr) 34px 74px;
+    gap: 6px;
+    align-items: center;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(20, 20, 20, .08);
+  }
+  .mini-row:last-child { border-bottom: 0; }
+  .mini-rank { color: var(--muted); font-family: var(--num); font-size: 9px; }
+  .mini-model { overflow: hidden; color: var(--ink-2); font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .mini-rate { color: var(--ink); font-family: var(--num); font-size: 11px; font-weight: 900; text-align: right; }
+  .mini-row.top .mini-rate { color: var(--red); }
+  .mini-track { height: 6px; overflow: hidden; border: 1px solid var(--line); border-radius: 999px; background: #F1EEE7; }
+  .mini-track i { display: block; width: var(--w); height: 100%; border-radius: 999px; background: var(--ink); }
+  .mini-row.top .mini-track i { background: var(--red); }
+  .latest-case { padding-bottom: 2px; }
+  .case-time { color: var(--muted); font-family: var(--mono); font-size: 8px; font-weight: 500; }
+  .latest-case blockquote { margin: 2px 0 4px; font-size: 11px; font-weight: 700; line-height: 1.55; }
+  .latest-case mark { padding: 0 2px; background: var(--yellow); }
+  .case-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 8px; }
+  .case-foot a { color: var(--ink-2); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+  .case-foot a:hover { color: var(--red); }
+  .panel-actions { display: flex; gap: 6px; align-items: center; padding-top: 2px; }
+  .btn-primary, .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 6px 9px;
+    border: 2px solid var(--ink);
+    border-radius: 7px;
+    font-size: 10px;
+    font-weight: 900;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .btn-primary { flex: 1; background: var(--red); color: #fff; box-shadow: 3px 3px 0 var(--ink); }
+  .btn-secondary { flex: 0 0 auto; background: var(--yellow); color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+  .panel-actions .icon-btn { width: 32px; height: 32px; flex-shrink: 0; }
+  .panel-actions .icon-btn.spin { animation: spin .6s ease; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .panel-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    border-top: 1.5px solid var(--ink);
+    background: var(--card-soft);
+    color: var(--muted);
+    font-size: 8px;
+  }
+  .live { display: inline-flex; align-items: center; gap: 4px; }
+  .live i { display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--teal); }
+  .sources { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ---------- simple panel style ---------- */
+  html[data-style="simple"] .rage-panel {
+    border: 1px solid #DADADA;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 24px 60px -26px rgba(20, 20, 20, .32);
+  }
+  html[data-style="simple"] .rage-panel.pinned { box-shadow: 0 30px 80px -30px rgba(20, 20, 20, .42); }
+  html[data-style="simple"] .panel-clip { border-radius: 15px; background: #fff; }
+  html[data-style="simple"] .hazard-strip { display: none; }
+  html[data-style="simple"] .popover-arrow::after { border-top-color: #fff; border-bottom-color: transparent; }
+  html[data-style="simple"] .panel-head { border-bottom: 1px solid #E5E5E5; background: #fff; }
+  html[data-style="simple"] .brand-bean { display: none; }
+  html[data-style="simple"] .brand-mark { display: block; }
+  html[data-style="simple"] .icon-btn { border: 1px solid #DADADA; background: #fff; }
+  html[data-style="simple"] .icon-btn:hover, html[data-style="simple"] .icon-btn.is-on { border-color: #F2C4C4; background: #FEF2F2; color: var(--red); }
+  html[data-style="simple"] .status-pill { border-color: #F2C4C4; background: #FEF2F2; color: var(--red-deep); }
+  html[data-style="simple"] .big-score { color: var(--red-deep); text-shadow: none; }
+  html[data-style="simple"] .hero { border-bottom: 1px solid #E5E5E5; }
+  html[data-style="simple"] .bean-scale, html[data-style="simple"] .hero-bean { display: none; }
+  html[data-style="simple"] .simple-gauge { display: block; }
+  html[data-style="simple"] .today, html[data-style="simple"] .mini-board { border-bottom-color: #EDEDED; }
+  html[data-style="simple"] .latest-case mark { background: #FEF2F2; box-shadow: inset 0 -2px 0 #F2C4C4; }
+  html[data-style="simple"] .btn-primary { border: 1px solid #C81E1E; background: #DC2626; box-shadow: none; }
+  html[data-style="simple"] .btn-secondary { border: 1px solid #DADADA; background: #fff; color: var(--ink); box-shadow: none; }
+  html[data-style="simple"] .panel-foot { border-top: 1px solid #E5E5E5; background: #FAFAFA; }
+  html[data-style="simple"] .pinned-bar { border-bottom: 1px solid #E5E5E5; background: #F7F7F7; color: var(--ink); }
+  html[data-style="simple"] .pinned-bar .grip { color: #B0B0B0; }
+  html[data-style="simple"] .pinned-bar button { border-color: #DADADA; color: var(--ink); }
+  html[data-style="simple"] .magpie-window { border: 1px solid #DADADA; box-shadow: 0 22px 55px -32px rgba(20, 20, 20, .35); }
+  html[data-style="simple"] .window-bar { border-bottom: 1px solid #E5E5E5; background: #FAFAFA; }
+  html[data-style="simple"] .win-badge { border-color: #DADADA; background: #F2F2F2; }
+  html[data-style="simple"] .chat-bubble.ai { border-color: #E5E5E5; background: #FAFAFA; }
+  html[data-style="simple"] .tool-chip { border-color: #DADADA; background: #F2F2F2; }
+  html[data-style="simple"] .chat-case { border-color: #DADADA; }
+  html[data-style="simple"] .chat-case mark { background: #FEF2F2; }
+
+  .simple-only { display: none; }
+  html[data-style="simple"] .fun-only { display: none !important; }
+  html[data-style="simple"] .simple-only { display: revert !important; }
+
+  /* ---------- captions & flow ---------- */
+  .captions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    max-width: 1240px;
+    margin: 12px auto 0;
+    padding: 10px 4px 0;
+    border-top: 1px solid var(--line);
+    color: var(--ink-2);
+    font-size: 11px;
+  }
+  .captions b { margin-right: 4px; color: var(--red); font-family: var(--num); }
+  .flow-section, .notes-section { max-width: 1240px; margin: 28px auto 0; }
+  .sec-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 14px; }
+  .sec-title h2 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+  .sec-title p { max-width: 52ch; margin: 0; color: var(--ink-2); font-size: 12px; line-height: 1.6; text-align: right; }
+  .flow-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .flow-card {
+    padding: 14px;
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .flow-kicker { color: var(--red); font-family: var(--mono); font-size: 9px; font-weight: 700; }
+  .flow-card h3 { margin: 4px 0 6px; font-size: 15px; }
+  .flow-card p { margin: 0; color: var(--ink-2); font-size: 11px; line-height: 1.65; }
+  .notes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; border-top: 1px solid var(--line); }
+  .note { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .note h3 { margin: 0 0 5px; font-size: 13px; }
+  .note p { margin: 0; color: var(--ink-2); font-size: 11px; line-height: 1.7; }
+  .board-foot {
+    display: flex;
+    justify-content: space-between;
+    max-width: 1240px;
+    margin: 24px auto 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 10px;
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 1100px) {
+    .flow-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 1000px) {
+    .board { padding: 20px 18px 40px; }
+    .board-head { display: block; }
+    .board-controls { flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: wrap; margin-top: 12px; }
+    .stage { min-height: auto; padding: 48px 18px 24px; display: flex; flex-direction: column; gap: 18px; }
+    .mac-menubar { position: absolute; }
+    .mb-left { display: none; }
+    .mb-right { margin-left: auto; }
+    .magpie-window, .rage-panel { position: relative; top: auto; right: auto; bottom: auto; left: auto; width: 100%; max-width: 430px; margin: 0 auto; }
+    .magpie-window { order: 2; }
+    .rage-panel { order: 1; }
+    .rage-panel.pinned { top: auto; bottom: auto; }
+    .popover-arrow { display: none; }
+    .win-taskbar { position: relative; order: 3; margin: 0 -18px -24px; border-radius: 0 0 14px 14px; }
+    .win-apps { display: none; }
+    .captions { grid-template-columns: 1fr 1fr; }
+    .notes-grid { grid-template-columns: 1fr; }
+    .sec-title { display: block; }
+    .sec-title p { margin-top: 6px; text-align: left; }
+  }
+  @media (max-width: 640px) {
+    .board { padding: 14px 12px 32px; }
+    h1 { font-size: 30px; }
+    .stage { padding: 44px 12px 18px; border-radius: 16px; }
+    .rage-panel { border-width: 2px; border-radius: 14px; box-shadow: 5px 5px 0 var(--ink); }
+    .panel-clip { border-radius: 11px; }
+    .magpie-window { border-width: 2px; }
+    .magpie-grid { grid-template-columns: 80px minmax(0, 1fr); }
+    .big-score { font-size: 62px; }
+    .hero-bean { width: 48px; height: 48px; }
+    .panel-actions { flex-wrap: wrap; }
+    .btn-primary, .btn-secondary { flex: 1 1 120px; }
+    .flow-grid { grid-template-columns: 1fr; }
+    .captions { grid-template-columns: 1fr; gap: 6px; }
+    .mb-clock { display: none; }
+    .win-tray-glyph, .win-battery { display: none; }
+    .win-clock small { display: none; }
+    .sources { display: none; }
+    .board-foot { display: block; line-height: 1.7; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true">
+  <defs>
+    <linearGradient id="bean-hot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF2A2A"/>
+      <stop offset="45%" stop-color="#FF6B2B"/>
+      <stop offset="80%" stop-color="#FFD43B"/>
+      <stop offset="100%" stop-color="#F59F00"/>
+    </linearGradient>
+  </defs>
+  <symbol id="bean-angry" viewBox="0 0 64 64">
+    <circle cx="32" cy="34" r="24" fill="#FFD43B" stroke="#141414" stroke-width="3"/>
+    <path d="M18 27 27 31M46 27 37 31" stroke="#141414" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="24" cy="34" r="2.6" fill="#141414"/>
+    <circle cx="40" cy="34" r="2.6" fill="#141414"/>
+    <rect x="21" y="43" width="22" height="9" rx="4" fill="#fff" stroke="#141414" stroke-width="2.5"/>
+    <path d="M22 47.5H42M28 44v7M36 44v7" stroke="#141414" stroke-width="1.5"/>
+    <path d="M7 21c-3-3-3-7 0-10M57 21c3-3 3-7 0-10" stroke="#A0A0A0" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="16" cy="41" r="3" fill="#F87171" opacity=".45"/>
+    <circle cx="48" cy="41" r="3" fill="#F87171" opacity=".45"/>
+  </symbol>
+  <symbol id="bean-red" viewBox="0 0 64 64">
+    <path d="M7 22c-3-3-3-8 0-11M57 22c3-3 3-8 0-11" stroke="#A0A0A0" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="32" cy="34" r="24" fill="url(#bean-hot)" stroke="#141414" stroke-width="3"/>
+    <path d="M18 26 27 31M46 26 37 31" stroke="#141414" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="24" cy="34" r="3" fill="#fff" stroke="#141414" stroke-width="1.5"/>
+    <circle cx="25" cy="34" r="1.3" fill="#141414"/>
+    <circle cx="40" cy="34" r="3" fill="#fff" stroke="#141414" stroke-width="1.5"/>
+    <circle cx="39" cy="34" r="1.3" fill="#141414"/>
+    <rect x="21" y="43" width="22" height="9" rx="4" fill="#fff" stroke="#141414" stroke-width="2.5"/>
+    <path d="M22 47.5H42M28 44v7M36 44v7" stroke="#141414" stroke-width="1.5"/>
+    <path d="M51 13c2 3 2 6 0 9M56 16c1 2 1 4 0 6" stroke="#E61C24" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<div class="board">
+  <header class="board-head">
+    <div>
+      <div class="eyebrow">Windows 托盘形态样稿 · 2026-12-12</div>
+      <h1>右下角一点，破防一眼。</h1>
+      <p>Windows 没有菜单栏，就用系统托盘：左键点开面板，固定后置顶；同一套 HTML 和 Python 核心。Magpie 插件和 MCP 在 Windows 上照旧。</p>
+    </div>
+    <div class="board-controls">
+      <span class="control-label">界面风格</span>
+      <div class="seg" id="styleSeg" role="group" aria-label="界面风格">
+        <button type="button" data-style="fun" class="on" aria-pressed="true">整活</button>
+        <button type="button" data-style="simple" aria-pressed="false">简洁</button>
+      </div>
+      <button type="button" class="reset-btn" id="resetBtn">重置样稿</button>
+      <a class="platform-link" href="menubar.html">看 macOS 版</a>
+    </div>
+  </header>
+
+  <section class="stage" id="stage" aria-label="Windows 系统托盘和固定面板样稿">
+    <div class="wallpaper" aria-hidden="true"></div>
+
+    <div class="win-taskbar" role="toolbar" aria-label="Windows 任务栏">
+      <div class="win-apps">
+        <button type="button" class="win-app win-start" aria-label="开始"><span class="start-grid"><i></i><i></i><i></i><i></i></span></button>
+        <button type="button" class="win-app" aria-label="搜索">⌕</button>
+        <button type="button" class="win-app" aria-label="任务视图">▤</button>
+        <button type="button" class="win-app" aria-label="资源管理器">▣</button>
+        <button type="button" class="win-app vs" aria-label="VS Code">VS</button>
+        <button type="button" class="win-app edge" aria-label="Edge">◐</button>
+      </div>
+      <div class="win-tray">
+        <span class="win-tray-glyph" aria-hidden="true">∧</span>
+        <span class="win-tray-glyph" aria-hidden="true">◔</span>
+        <span class="win-tray-glyph" aria-hidden="true">◖</span>
+        <span class="win-battery" aria-hidden="true"><i></i></span>
+        <button type="button" class="win-rage active" id="trayItem" aria-expanded="true" aria-controls="ragePanel" title="AI Rage Monitor · 本周 82">
+          <span class="tray-bean">
+            <svg class="bean-svg" viewBox="0 0 64 64" aria-hidden="true"><use href="#bean-angry"/></svg>
+            <span class="tray-badge">82</span>
+            <span class="tray-pin" id="trayPin" hidden>●</span>
+          </span>
+          <span class="tray-tip">AI Rage Monitor · 本周 82</span>
+        </button>
+        <span class="win-clock"><b>23:41</b><small>2026/12/12</small></span>
+      </div>
+    </div>
+
+    <aside class="magpie-window" aria-label="Magpie 插件侧栏样稿">
+      <div class="window-bar win-bar">
+        <span class="win-title">Magpie</span>
+        <span class="win-badge">本地</span>
+        <span class="win-caption-buttons" aria-hidden="true"><i>—</i><i>□</i><i>×</i></span>
+      </div>
+      <div class="magpie-grid">
+        <div class="magpie-side">
+          <div class="side-brand">🪄 Magpie</div>
+          <span class="side-item active">破防档案</span>
+          <span class="side-item">模型</span>
+          <span class="side-item">会话</span>
+          <span class="side-item">设置</span>
+          <div class="side-foot">插件页面<br>只读快照</div>
+        </div>
+        <div class="magpie-main">
+          <div class="chat-head"><span>破防档案</span><span class="tool-chip">rage_search</span></div>
+          <div class="chat-bubble user">帮我找一下因为「导出按钮」骂人的那次。</div>
+          <div class="chat-bubble ai">
+            <div class="tool-line"><span>本地语义</span> · 找到 3 条，最像的是：</div>
+            <div class="chat-case">
+              <b>12-09 23:41 · GPT-6.2-sol</b>
+              <p>我让你改的是导出按钮，<mark>不是把整个工具栏删了</mark>。</p>
+              <span>破防分 0.87 · 返工 / 质疑</span>
+            </div>
+          </div>
+          <div class="chat-input"><span>在 Magpie 里继续问…</span><kbd>↵</kbd></div>
+        </div>
+      </div>
+      <div class="magpie-foot">侧栏是快照；语义搜索走 MCP 工具 · 数据只在本机</div>
+    </aside>
+
+    <div class="rage-panel" id="ragePanel" role="dialog" aria-label="AI Rage Monitor 托盘面板">
+      <div class="popover-arrow" id="popoverArrow" aria-hidden="true"></div>
+      <div class="panel-clip">
+        <div class="hazard-strip fun-only" aria-hidden="true"></div>
+        <div class="pinned-bar" id="pinnedBar" hidden>
+          <span class="grip">⠿</span>
+          <span>已置顶 · 当前桌面</span>
+          <button type="button" id="unpinBtn">取消固定</button>
+        </div>
+        <header class="panel-head">
+          <div class="panel-brand">
+            <span class="brand-bean fun-only"><svg class="bean-svg" viewBox="0 0 64 64" aria-hidden="true"><use href="#bean-angry"/></svg></span>
+            <span class="brand-mark simple-only" aria-hidden="true"></span>
+            <div><b>AI Rage Monitor</b><small>本周 · 第 50 周</small></div>
+          </div>
+          <div class="panel-tools">
+            <button type="button" class="icon-btn" id="pinBtn" aria-label="固定到桌面" aria-pressed="false" title="固定到桌面">📌</button>
+            <button type="button" class="icon-btn" id="closeBtn" aria-label="收起面板" title="收起">✕</button>
+          </div>
+        </header>
+
+        <div class="panel-body">
+          <section class="hero" aria-label="破防指数">
+            <div class="hero-top">
+              <span class="hero-label">破防指数</span>
+              <span class="status-pill">Ⅳ 级 · 重度磨损</span>
+            </div>
+            <div class="hero-line">
+              <span class="big-score">82</span>
+              <span class="den">/100</span>
+              <span class="hero-bean fun-only"><svg class="bean-svg" viewBox="0 0 64 64" aria-hidden="true"><use href="#bean-red"/></svg></span>
+            </div>
+            <p class="hero-delta">高于你 <b>82%</b> 的历史周 · 较上期 <b>+11</b></p>
+            <div class="bean-scale fun-only" aria-label="情绪等级：红温，4/5">
+              <span class="bean-step"><i>😌</i><small>佛系</small></span>
+              <span class="bean-step"><i>🤨</i><small>皱眉</small></span>
+              <span class="bean-step"><i>😅</i><small>流汗</small></span>
+              <span class="bean-step active"><i>🤬</i><small>红温</small></span>
+              <span class="bean-step"><i>💥</i><small>拔电</small></span>
+            </div>
+            <div class="simple-gauge simple-only" aria-hidden="true">
+              <div class="simple-gauge-track"><div class="simple-gauge-fill" style="--v:82%"></div></div>
+              <div class="simple-gauge-labels"><span>低负荷</span><span class="hot">高负荷 70+</span></div>
+            </div>
+          </section>
+
+          <section class="today" aria-label="今日数据">
+            <div class="today-stat"><b>7</b><span>今天破防</span></div>
+            <div class="today-stat"><b class="up">+3</b><span>最近 1 小时</span></div>
+            <div class="today-stat"><b>23</b><span>每百条</span></div>
+            <svg class="spark" viewBox="0 0 96 28" aria-hidden="true">
+              <path d="M2 22 L14 20 L26 21 L38 14 L50 17 L62 9 L74 12 L94 4" fill="none" stroke="var(--red)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="94" cy="4" r="2.6" fill="var(--red)" stroke="var(--card)" stroke-width="2"/>
+            </svg>
+          </section>
+
+          <section class="mini-board" aria-label="模型迷你榜">
+            <div class="sec-head"><span>现在最气人</span><a href="index.html#leaderboard" class="link-mini" id="leaderLink">完整榜单</a></div>
+            <div class="mini-row top">
+              <span class="mini-rank">01</span><span class="mini-model">GPT-6.2-sol</span><span class="mini-rate">11.4</span>
+              <span class="mini-track"><i style="--w:81%"></i></span>
+            </div>
+            <div class="mini-row">
+              <span class="mini-rank">02</span><span class="mini-model">Claude Opus 5.5</span><span class="mini-rate">7.8</span>
+              <span class="mini-track"><i style="--w:56%"></i></span>
+            </div>
+            <div class="mini-row">
+              <span class="mini-rank">03</span><span class="mini-model">Kimi K3.1 Pro</span><span class="mini-rate">6.1</span>
+              <span class="mini-track"><i style="--w:44%"></i></span>
+            </div>
+          </section>
+
+          <section class="latest-case" aria-label="最近案发">
+            <div class="sec-head"><span>最近案发</span><span class="case-time">12-09 23:41</span></div>
+            <blockquote>我让你改的是导出按钮，<mark>不是把整个工具栏删了</mark>。你读一遍我上一句行吗？</blockquote>
+            <div class="case-foot"><span>GPT-6.2-sol · Codex</span><a href="index.html#cases" id="caseLink">看上下文</a></div>
+          </section>
+
+          <div class="panel-actions">
+            <a href="index.html" target="_blank" rel="noopener" class="btn-primary" id="fullReportLink">打开完整报告</a>
+            <button type="button" class="btn-secondary" id="pinAction">📌 固定到桌面</button>
+            <button type="button" class="icon-btn" id="refreshBtn" aria-label="立即扫描" title="立即扫描">↻</button>
+          </div>
+        </div>
+
+        <footer class="panel-foot">
+          <span class="live"><i></i>本地 · <span id="scanLabel">2 分钟前</span>扫描</span>
+          <span class="sources">Claude Code / Codex / Claude.ai</span>
+        </footer>
+      </div>
+    </div>
+  </section>
+
+  <div class="captions" aria-label="形态说明">
+    <div><b>01</b>托盘常驻，图标带分数徽标</div>
+    <div><b>02</b>左键点开面板，右键菜单</div>
+    <div><b>03</b>固定后 Topmost，当前虚拟桌面</div>
+    <div><b>04</b>完整报告另开窗口深挖</div>
+  </div>
+
+  <section class="flow-section">
+    <div class="sec-title">
+      <h2>四个入口，一套数据</h2>
+      <p>没有第二套评分引擎。菜单栏、Magpie、MCP 都读同一份 SQLite。</p>
+    </div>
+    <div class="flow-grid">
+      <div class="flow-card">
+        <span class="flow-kicker">常驻</span>
+        <h3>Windows 托盘 App</h3>
+        <p>Tauri 2 + WebView2；tray-icon / positioner 贴任务栏；固定 Topmost；完整报告另开窗口。</p>
+      </div>
+      <div class="flow-card">
+        <span class="flow-kicker">核心</span>
+        <h3>rage daemon</h3>
+        <p>Python + SQLite；扫日志、评分、SSE；只绑 127.0.0.1，本地 token。</p>
+      </div>
+      <div class="flow-card">
+        <span class="flow-kicker">Magpie</span>
+        <h3>Magpie 插件</h3>
+        <p>侧栏快照 + <code>rage_*</code> 工具；可选网关中间件实时抓请求/回复。</p>
+      </div>
+      <div class="flow-card">
+        <span class="flow-kicker">Agent</span>
+        <h3>MCP server</h3>
+        <p>Claude Code、Codex、Magpie、Cursor；一个 server 通吃，工具只读为默认。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="notes-section">
+    <div class="sec-title">
+      <h2>实现要点</h2>
+      <p>形态要成立，关键在这几件。</p>
+    </div>
+    <div class="notes-grid">
+      <div class="note">
+        <h3>托盘不是菜单栏</h3>
+        <p>Windows 托盘图标没有文字分数。图标带小徽标，悬停 tooltip 显示 82；大数字在面板里。别硬学 macOS 的「图标旁写数字」。</p>
+      </div>
+      <div class="note">
+        <h3>Windows 11 会折叠图标</h3>
+        <p>首次启动要引导用户把图标拖出 <code>∧</code> 固定到任务栏；右键菜单也能打开面板。不能假设托盘图标一定可见。</p>
+      </div>
+      <div class="note">
+        <h3>固定是 Topmost</h3>
+        <p>固定面板在当前虚拟桌面置顶；Windows 没有公开的跨虚拟桌面置顶 API，别照搬 macOS 的全 Space 承诺。透明度/拖动/位置记忆照做。</p>
+      </div>
+      <div class="note">
+        <h3>Tauri 2 + WebView2 + 签名</h3>
+        <p>托盘用 Tauri <code>tray-icon</code> + <code>positioner</code>，内容用 WebView2；安装包带 WebView2 bootstrapper，签名，避免 SmartScreen 和杀软误报（未签名 PyInstaller/Electron 的教训）。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="board-foot">
+    <span>样稿数据虚构 · Windows 托盘形态样稿 v0.1</span>
+    <span>2026-12-12 · 只演示形态与交互</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const html = document.documentElement;
+  const panel = document.getElementById("ragePanel");
+  const pinnedBar = document.getElementById("pinnedBar");
+  const pinBtn = document.getElementById("pinBtn");
+  const pinAction = document.getElementById("pinAction");
+  const unpinBtn = document.getElementById("unpinBtn");
+  const trayPin = document.getElementById("trayPin");
+  const trayItem = document.getElementById("trayItem");
+  const closeBtn = document.getElementById("closeBtn");
+  const arrow = document.getElementById("popoverArrow");
+  const styleBtns = Array.from(document.querySelectorAll("[data-style]"));
+  const fullReportLink = document.getElementById("fullReportLink");
+  const leaderLink = document.getElementById("leaderLink");
+  const caseLink = document.getElementById("caseLink");
+  const refreshBtn = document.getElementById("refreshBtn");
+  const scanLabel = document.getElementById("scanLabel");
+  const resetBtn = document.getElementById("resetBtn");
+
+  function setPinned(on) {
+    panel.classList.toggle("pinned", on);
+    panel.dataset.pinned = on ? "true" : "false";
+    pinnedBar.hidden = !on;
+    trayPin.hidden = !on;
+    arrow.hidden = on;
+    pinBtn.classList.toggle("is-on", on);
+    pinBtn.setAttribute("aria-pressed", String(on));
+    pinBtn.setAttribute("aria-label", on ? "取消固定" : "固定到桌面");
+    pinBtn.title = on ? "取消固定" : "固定到桌面";
+    pinAction.textContent = on ? "📌 取消固定" : "📌 固定到桌面";
+  }
+
+  function setStyle(style) {
+    html.dataset.style = style;
+    styleBtns.forEach((btn) => {
+      const on = btn.dataset.style === style;
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+    const base = style === "simple" ? "simple.html" : "index.html";
+    fullReportLink.href = base;
+    leaderLink.href = base + "#leaderboard";
+    caseLink.href = base + "#cases";
+  }
+
+  function showPanel() {
+    panel.classList.remove("is-hidden");
+    panel.setAttribute("aria-hidden", "false");
+    trayItem.classList.add("active");
+    trayItem.setAttribute("aria-expanded", "true");
+  }
+
+  function hidePanel() {
+    panel.classList.add("is-hidden");
+    panel.setAttribute("aria-hidden", "true");
+    trayItem.classList.remove("active");
+    trayItem.setAttribute("aria-expanded", "false");
+  }
+
+  trayItem.addEventListener("click", () => {
+    if (panel.classList.contains("is-hidden")) showPanel();
+    else hidePanel();
+  });
+
+  closeBtn.addEventListener("click", hidePanel);
+  pinBtn.addEventListener("click", () => setPinned(panel.dataset.pinned !== "true"));
+  pinAction.addEventListener("click", () => setPinned(panel.dataset.pinned !== "true"));
+  unpinBtn.addEventListener("click", () => setPinned(false));
+
+  styleBtns.forEach((btn) => {
+    btn.addEventListener("click", () => setStyle(btn.dataset.style));
+  });
+
+  refreshBtn.addEventListener("click", () => {
+    refreshBtn.classList.add("spin");
+    scanLabel.textContent = "刚刚";
+    setTimeout(() => refreshBtn.classList.remove("spin"), 650);
+  });
+
+  resetBtn.addEventListener("click", () => {
+    setStyle("fun");
+    setPinned(false);
+    showPanel();
+    scanLabel.textContent = "2 分钟前";
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !panel.classList.contains("is-hidden")) hidePanel();
+  });
+
+  setStyle("fun");
+})();
+</script>
+</body>
+</html>

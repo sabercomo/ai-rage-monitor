@@ -1,0 +1,10 @@
+{
+  "name": "rage-monitor",
+  "version": "0.1.0",
+  "description": "Ask Claude Code about your local AI frustration data: weekly rage index, angriest model, case replay and score explanations.",
+  "author": {
+    "name": "Mercury"
+  },
+  "license": "MIT",
+  "keywords": ["rage", "frustration", "mcp", "local-first"]
+}

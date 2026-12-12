@@ -1,0 +1,12 @@
+[
+  {
+    "id": "c1",
+    "title": "ChatGPT 测试",
+    "current_node": "n3",
+    "mapping": {
+      "n1": {"id": "n1", "parent": null, "children": ["n2"], "message": {"id": "m1", "author": {"role": "user"}, "content": {"parts": ["问题"]}, "create_time": 1700000000}},
+      "n2": {"id": "n2", "parent": "n1", "children": ["n3"], "message": {"id": "m2", "author": {"role": "assistant"}, "content": {"parts": ["回答"]}, "metadata": {"model_slug": "gpt-test"}, "create_time": 1700000001}},
+      "n3": {"id": "n3", "parent": "n2", "children": [], "message": {"id": "m3", "author": {"role": "user"}, "content": {"parts": ["再问"]}, "create_time": 1700000002}}
+    }
+  }
+]

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-mode="simple">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 破防报告 · AI Rage Monitor</title>
+  <script src="/static/vendor/tailwindcss.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: ['attribute', '[data-theme="dark"]'],
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"PingFang SC"', '"Noto Sans SC"', '"Hiragino Sans GB"', '"Microsoft YaHei"', 'system-ui', 'sans-serif'],
+            serif: ['"Songti SC"', '"Noto Serif SC"', '"STSong"', 'Georgia', 'serif'],
+            mono: ['"SF Mono"', '"JetBrains Mono"', 'Menlo', 'Consolas', 'monospace'],
+            num: ['"DIN Alternate"', '"Avenir Next Condensed"', '"Inter"', '"Helvetica Neue"', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="/static/report.css">
+</head>
+<body class="font-sans antialiased">
+  <div class="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10 space-y-6">
+
+    <header class="surface-card rounded-[20px] p-6 sm:p-8 relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-transparent via-[var(--accent-red)] to-transparent opacity-65"></div>
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium surface-subtle t-secondary">
+            <span class="w-1.5 h-1.5 rounded-full bg-[var(--accent-red)]"></span>
+            <span id="periodBadge">本地情绪档案</span>
+          </span>
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium border border-[var(--border-strong)] t-tertiary">本地生成 · 未上传</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <div id="periodSwitch" class="inline-flex p-1 rounded-xl surface-subtle border border-[var(--border-hairline)]" role="group" aria-label="统计区间">
+            <button type="button" data-period="7d" class="px-3 py-1.5 rounded-lg text-xs font-medium t-secondary">7 天</button>
+            <button type="button" data-period="30d" class="px-3 py-1.5 rounded-lg text-xs font-medium t-secondary">30 天</button>
+            <button type="button" data-period="90d" class="px-3 py-1.5 rounded-lg text-xs font-medium t-secondary">90 天</button>
+            <button type="button" data-period="all" class="px-3 py-1.5 rounded-lg text-xs font-medium t-secondary">全部</button>
+          </div>
+          <button id="redactToggle" type="button" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium border border-[var(--border-strong)] bg-[var(--bg-card)] t-primary hover:bg-[var(--bg-muted)] transition-all cursor-pointer">
+            分享打码
+          </button>
+        </div>
+      </div>
+
+      <h1 class="text-4xl sm:text-5xl font-bold tracking-tight leading-[1.06] t-primary m-0">AI 破防报告<span class="t-red">。</span></h1>
+      <p class="mt-4 text-sm sm:text-base leading-relaxed t-secondary max-w-2xl m-0">
+        一份关于你和机器如何互相消耗的本地记录。原文只留在这台电脑，数字可以带走。
+      </p>
+
+      <dl class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mt-8 pt-6 border-t border-[var(--border-hairline)]">
+        <div class="flex flex-col gap-1">
+          <dt class="text-[11px] font-medium tracking-wider uppercase t-tertiary">统计区间</dt>
+          <dd id="metaPeriod" class="text-sm font-mono font-medium t-primary m-0">—</dd>
+        </div>
+        <div class="flex flex-col gap-1 sm:border-l sm:border-[var(--border-hairline)] sm:pl-4">
+          <dt class="text-[11px] font-medium tracking-wider uppercase t-tertiary">样本</dt>
+          <dd id="metaSample" class="text-sm font-medium tabular t-primary m-0">—</dd>
+        </div>
+        <div class="flex flex-col gap-1 xl:border-l xl:border-[var(--border-hairline)] xl:pl-4">
+          <dt class="text-[11px] font-medium tracking-wider uppercase t-tertiary">数据来源</dt>
+          <dd id="metaSources" class="text-sm font-medium t-primary m-0">—</dd>
+        </div>
+        <div class="flex flex-col gap-1 sm:border-l sm:border-[var(--border-hairline)] sm:pl-4">
+          <dt class="text-[11px] font-medium tracking-wider uppercase t-tertiary">最近扫描</dt>
+          <dd id="metaScan" class="text-sm font-mono font-medium t-primary m-0">—</dd>
+        </div>
+      </dl>
+    </header>
+
+    <section class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.95fr)] gap-6">
+      <div class="surface-card rounded-[20px] p-6 sm:p-8 flex flex-col justify-between">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <span class="text-sm font-semibold tracking-wide t-secondary">破防指数</span>
+            <span id="statusPill" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] t-red">
+              <span class="pulse-dot"></span><span id="statusLabel">—</span>
+            </span>
+          </div>
+          <div class="mt-5 flex items-baseline gap-2.5">
+            <span id="heroScore" class="font-num text-[84px] sm:text-[108px] font-bold leading-none tracking-tight t-primary tabular">—</span>
+            <span class="font-num text-2xl sm:text-3xl font-medium t-tertiary">/ 100</span>
+          </div>
+          <p id="heroDelta" class="mt-3 text-sm t-secondary m-0">正在读取本地数据…</p>
+          <div class="mt-6 h-2 rounded-full bg-[var(--bg-muted)] overflow-hidden">
+            <div id="heroBar" class="h-full rounded-full bg-[var(--accent-red)] transition-all duration-700" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="mt-6 pt-5 border-t border-[var(--border-hairline)] grid grid-cols-3 gap-3">
+          <div><div class="text-[11px] t-tertiary">本周破防率</div><div id="weekRate" class="font-num text-xl font-bold t-primary mt-1">—</div></div>
+          <div><div class="text-[11px] t-tertiary">你的基线</div><div id="baselineRate" class="font-num text-xl font-bold t-secondary mt-1">—</div></div>
+          <div><div class="text-[11px] t-tertiary">样本周</div><div id="weeksAvailable" class="font-num text-xl font-bold t-secondary mt-1">—</div></div>
+        </div>
+      </div>
+
+      <div class="surface-card rounded-[20px] p-6 sm:p-8">
+        <h2 class="text-base font-bold tracking-tight t-primary m-0">AI 认错之后</h2>
+        <p class="text-xs leading-relaxed t-secondary mt-1.5 mb-5">上一轮 AI 出现防御或认错措辞后，用户下一轮是否更容易破防。</p>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl surface-subtle">
+            <div class="text-[11px] t-tertiary">认错/防御后</div>
+            <div id="transitionRate" class="font-num text-3xl font-bold t-red mt-1">—</div>
+            <div class="text-[11px] t-tertiary mt-1">每百条</div>
+          </div>
+          <div class="p-4 rounded-xl surface-subtle">
+            <div class="text-[11px] t-tertiary">整体基线</div>
+            <div id="transitionBaseline" class="font-num text-3xl font-bold t-secondary mt-1">—</div>
+            <div class="text-[11px] t-tertiary mt-1">每百条</div>
+          </div>
+        </div>
+        <p id="transitionNote" class="mt-4 text-xs leading-relaxed t-secondary m-0">—</p>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4" aria-label="关键数字">
+      <div class="surface-card rounded-2xl p-5"><div class="text-xs font-medium t-secondary">用户消息</div><div id="statMessages" class="mt-3 font-num text-4xl font-bold t-primary tabular">—</div></div>
+      <div class="surface-card rounded-2xl p-5"><div class="text-xs font-medium t-secondary">破防事件</div><div id="statEvents" class="mt-3 font-num text-4xl font-bold t-primary tabular">—</div></div>
+      <div class="surface-card rounded-2xl p-5"><div class="text-xs font-medium t-secondary">破防率</div><div id="statRate" class="mt-3 font-num text-4xl font-bold t-red tabular">—</div><div class="text-[11px] t-tertiary mt-1">每百条</div></div>
+      <div class="surface-card rounded-2xl p-5"><div class="text-xs font-medium t-secondary">样本周</div><div id="statWeeks" class="mt-3 font-num text-4xl font-bold t-primary tabular">—</div><div class="text-[11px] t-tertiary mt-1">每周 ≥ 5 条</div></div>
+    </section>
+
+    <section id="trend" class="surface-card rounded-[20px] p-6 sm:p-8">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold tracking-tight t-primary m-0">十二周温度</h2>
+          <p class="text-xs sm:text-sm t-secondary mt-1.5 m-0">每周破防率。虚线是你的个人基线。</p>
+        </div>
+        <span class="text-[11px] t-tertiary">最近 12 个有数据的周</span>
+      </div>
+      <div id="trendChart" class="w-full h-[280px] sm:h-[320px]" role="img" aria-label="每周破防率折线图"></div>
+    </section>
+
+    <section id="leaderboard" class="surface-card rounded-[20px] p-6 sm:p-8">
+      <div class="mb-5">
+        <h2 class="text-xl sm:text-2xl font-bold tracking-tight t-primary m-0">谁最气人</h2>
+        <p class="text-xs sm:text-sm t-secondary mt-1.5 m-0">每 100 条用户消息的破防事件。样本少于 50 条不上榜；区间是 95% Wilson。</p>
+      </div>
+      <div class="overflow-x-auto">
+        <div class="min-w-[560px]" role="table" aria-label="模型气人榜">
+          <div class="grid grid-cols-[36px_minmax(160px,1.5fr)_70px_64px_minmax(150px,1.2fr)_80px] gap-4 pb-3 border-b border-[var(--border-strong)] text-[11px] font-medium t-tertiary tracking-wide" role="row">
+            <span>#</span><span>模型</span><span class="text-right">消息</span><span class="text-right">每百条</span><span class="pl-2">95% 区间</span><span class="text-right">高频触发</span>
+          </div>
+          <div id="leaderboardBody"></div>
+        </div>
+      </div>
+      <p class="mt-4 text-[11px] leading-relaxed t-tertiary m-0">模型不是随机分配：任务、项目、时间段都混在一起，排名只说明相关。</p>
+    </section>
+
+    <section id="composition" class="surface-card rounded-[20px] p-6 sm:p-8">
+      <div class="mb-5">
+        <h2 class="text-xl sm:text-2xl font-bold tracking-tight t-primary m-0">气从哪儿来</h2>
+        <p class="text-xs sm:text-sm t-secondary mt-1.5 m-0">破防事件里各类信号的占比，一条事件可以命中多类。</p>
+      </div>
+      <div id="categoryBars" class="space-y-3"></div>
+    </section>
+
+    <section id="cases" class="space-y-4">
+      <div class="flex items-end justify-between gap-3">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold tracking-tight t-primary m-0">案发现场</h2>
+          <p class="text-xs sm:text-sm t-secondary mt-1.5 m-0">按分数排序的原话摘录；点开可以看上下文。</p>
+        </div>
+      </div>
+      <div id="casesList" class="space-y-4"></div>
+    </section>
+
+    <section id="method" class="surface-card rounded-[20px] p-6 sm:p-8 space-y-4">
+      <h2 class="text-xl sm:text-2xl font-bold tracking-tight t-primary m-0">算法与边界</h2>
+      <p class="text-sm leading-relaxed t-secondary m-0">破防率 = 破防事件 ÷ 用户消息。破防指数 = 本周破防率在你全部历史周中的百分位；少于 4 个样本周时改用绝对映射，并在界面标注。</p>
+      <p class="text-sm leading-relaxed t-secondary m-0">长消息只信脏话；粘贴文档、HTML、表格、代码块只信脏话；创意写作整条跳过，除非同时直接指责 AI。单独的「算了」「？？？」不算事件。</p>
+      <p class="text-sm leading-relaxed t-secondary m-0">不做临床诊断；不把模型排名说成因果；不猜 Claude.ai 的模型；不上传原文。模型少于 50 条消息不上榜。</p>
+    </section>
+
+    <footer class="flex flex-wrap items-center justify-between gap-3 text-[11px] t-tertiary px-1 pb-4">
+      <span id="footerScan">—</span>
+      <span>AI Rage Monitor · MIT · 数据只在本机</span>
+    </footer>
+  </div>
+
+  <dialog id="caseDialog" class="rounded-2xl p-0 border border-[var(--border-strong)] bg-[var(--bg-card)] w-[min(720px,92vw)] max-h-[85vh] backdrop:bg-black/40">
+    <div class="flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--border-hairline)]">
+      <div><h3 id="dialogTitle" class="text-sm font-semibold t-primary m-0">证据上下文</h3><div id="dialogSubtitle" class="text-[11px] font-mono t-tertiary mt-0.5"></div></div>
+      <button id="closeDialog" type="button" class="w-8 h-8 rounded-lg surface-subtle t-secondary">✕</button>
+    </div>
+    <div id="dialogBody" class="p-6 space-y-3 max-h-[65vh] overflow-y-auto text-sm leading-relaxed"></div>
+  </dialog>
+
+  <script src="/static/report.js"></script>
+</body>
+</html>

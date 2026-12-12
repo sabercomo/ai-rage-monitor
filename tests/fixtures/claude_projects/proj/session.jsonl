@@ -1,0 +1,8 @@
+{"type":"user","uuid":"u1","timestamp":"2026-01-01T00:00:00Z","sessionId":"s1","cwd":"/tmp/proj","message":{"role":"user","content":"<system-reminder>ignore me</system-reminder>帮我修一下导出按钮"}}
+{"type":"assistant","uuid":"a1","timestamp":"2026-01-01T00:00:01Z","sessionId":"s1","cwd":"/tmp/proj","message":{"role":"assistant","model":"claude-test","content":[{"type":"thinking","thinking":"hmm"},{"type":"text","text":"好的，我来改"}]}}
+{"type":"user","uuid":"u2","timestamp":"2026-01-01T00:00:02Z","sessionId":"s1","cwd":"/tmp/proj","message":{"role":"user","content":[{"type":"text","text":"<pasted_content>傻逼小说正文</pasted_content>看看这个"}]}}
+{"type":"user","uuid":"u3","timestamp":"2026-01-01T00:00:03Z","sessionId":"s1","isMeta":true,"message":{"role":"user","content":"meta text"}}
+{"type":"user","uuid":"u4","timestamp":"2026-01-01T00:00:04Z","sessionId":"s1","isSidechain":true,"message":{"role":"user","content":"sidechain text"}}
+{"type":"user","uuid":"u5","timestamp":"2026-01-01T00:00:05Z","sessionId":"s1","message":{"role":"user","content":[{"type":"tool_result","content":"result"}]}}
+{"type":"user","uuid":"u6","timestamp":"2026-01-01T00:00:06Z","sessionId":"s1","message":{"role":"user","content":"[Request interrupted by user]"}}
+{"type":"custom-title","customTitle":"导出按钮修复","sessionId":"s1"}

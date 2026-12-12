@@ -1,0 +1,148 @@
+# AI Rage Monitor
+
+本地优先的中文「AI 破防」分析器。读 Claude Code、Codex、Claude.ai 和 ChatGPT 的本地对话记录，统计你在哪句话上被 AI 气到、哪个模型最容易让你返工，以及当时到底发生了什么。
+
+数据只在本机：SQLite + 本地进程，没有网络请求，没有遥测，原始对话不离开这台电脑。
+
+## 能回答什么
+
+- 本周破防指数多少，处在自己历史的什么位置；
+- 哪个模型最气人——**同时给出样本量和 95% 区间**，不把 n=3 的模型排到第一；
+- 气从哪儿来：脏话、返工指令、无语失望、质疑反问、重复复读、标点音量；
+- 案发现场：原话、模型、时间、命中的词，以及上一轮 AI 说了什么；
+- AI 防御/认错之后，下一轮是不是更容易破防——按真实数据算，不编相关系数。
+
+## 评分口径
+
+六类信号及权重：
+
+| 类别 | 权重 | 例子 |
+|---|---:|---|
+| 脏话 / 辱骂 | 4 | 傻逼、我靠、服了（脏话用法）、滚 |
+| 返工指令 | 3 | 又错了、我说的是、重写一下、你读没读过 AGENTS.md |
+| 无语 / 失望 | 2 | 服了、麻了、算了、我自己写 |
+| 质疑 / 反问 | 2 | 你确定、你在干嘛、？？？？ |
+| 重复 / 复读 | 2 | 我说了、说了几遍、又是这个 |
+| 标点 / 音量 | 1 | ！！！、？？？？、ALL CAPS |
+
+`score = 1 - exp(-Σw / 2.5)`；`score >= 0.5` 记为一次破防事件。
+
+几条精度规则：
+
+- **长消息**（清洗后 > 1200 字符）只看开头 250 + 结尾 350，并且只信脏话。粘贴的文档、小说和代码不算用户对 AI 发火。
+- **粘贴文档**（HTML、5 条以上列表、表格、代码块）同样只信脏话。
+- **创意写作**（下一章、大纲、人设、重点写 h、ABO 等）整条跳过；但如果同时出现「你写的…」这类直接指责，仍按真实不满计。
+- **词表/指标讨论**（一条消息里列了 3 个以上脏话并讨论统计、示例、排行榜）不按脏话算。
+- 单独的「算了」「？？？」是轻度信号，不构成事件；同类多个信号（如「你赢了」+「我自己写」）会加权。四个以上连续感叹号单独出现算事件。
+- 常见技术词不误伤：可靠、回滚、计算了、积累了、操作、草稿、靠谱、垃圾回收、废物利用等。
+- 草莓、草稿、操作、靠谱、滚动、回滚、垃圾回收、司马光/司马迁等专名已加入排除。
+
+阈值和词表都可以用 `--lexicon` 换成自己的 JSON；词库版本写在数据库里，便于以后重算。
+
+## 安装
+
+需要 Python 3.11+，没有第三方依赖。
+
+```bash
+cd "AI Rage Monitor"
+python3 -m pip install -e .
+```
+
+不安装也可以直接跑：
+
+```bash
+PYTHONPATH=src python3 -m rage stats
+```
+
+## 使用
+
+```bash
+# 扫描 Claude Code + Codex（默认路径），并附上 Claude.ai 导出
+rage scan --claude-ai ~/Downloads/data-xxxx/conversations.json
+
+# 全部历史报告（默认数据库在 ~/Library/Application Support/AIRageMonitor/rage.sqlite）
+rage stats --all
+
+# 最近 30 天、只看某个来源、JSON 输出
+rage stats --days 30 --source codex --json
+
+# 搜对话和案发
+rage search "导出按钮" --all
+rage search "分镜" --days 7 --events-only
+rage search "动画做得太差" --semantic --all
+
+# 可选：接本机 embedding，建立向量索引后再用 --semantic
+export RAGE_EMBED_URL="http://127.0.0.1:11434/v1/embeddings"
+export RAGE_EMBED_MODEL="nomic-embed-text"
+rage index
+
+# 看某次案发的上下文；--redact 遮蔽邮箱、电话、链接和本地路径
+rage case <消息 id 或 id 后缀> --context 3
+rage case <id> --redact --json
+
+# 解释一条消息为什么被计为破防
+rage explain <消息 id 或 id 后缀>
+```
+
+开发时把数据库放在仓库里：
+
+```bash
+rage scan --db .data/rage.sqlite --reset --claude-ai <导出路径>
+rage stats --db .data/rage.sqlite --all
+```
+
+## 数据源
+
+| 来源 | 路径 | 说明 |
+|---|---|---|
+| Claude Code | `~/.claude/projects/**/*.jsonl` | 跳过 sidechain、meta、tool_result、slash command 和系统注入标签 |
+| Codex | `~/.codex/sessions`、`~/.codex/archived_sessions` | 只取真实用户消息，剔除 AGENTS.md、developer 注入和附件头 |
+| Claude.ai | 导出 ZIP 里的 `conversations.json` | 导出没有逐条模型，归为「未记录（Claude.ai）」 |
+| ChatGPT | 导出 ZIP 里的 `conversations.json` | 从 `mapping` + `current_node` 还原当前分支；本机尚无真实导出可验 |
+| Magpie | 网关 hooks → `POST /api/ingest` | 可选实时；只收本机 `local` / `magpie-key`，默认跳过子代理 |
+
+Windows 默认数据库为 `%LOCALAPPDATA%\AIRageMonitor\rage.sqlite`。
+
+## 隐私
+
+- 只读本地文件，只写本机 SQLite；没有上传、遥测或远程接口。
+- `rage case` 默认显示原文；加 `--redact` 再输出时可遮蔽联系方式与路径。
+- MCP 工具默认只返回摘要和片段，原文读取需要本地显式调用。
+
+## 接入与桌面壳
+
+- **MCP**：`rage-mcp`，工具 `rage_summary / rage_search / rage_case / rage_leaderboard / rage_explain / rage_status / rage_scan`。
+- **Claude Code**：[integrations/claude-code](integrations/claude-code)，`/rage` + `rage-monitor` skill。
+- **Codex**：[integrations/codex/rage-monitor/SKILL.md](integrations/codex/rage-monitor/SKILL.md)。
+- **本地面板服务**：`rage serve`，127.0.0.1 + token，提供 `/compact`、`/report`、JSON API 和 SSE。
+- **macOS**：[apps/macos](apps/macos)，Swift 菜单栏 App，`swift build` / `./build_app.sh`。
+- **Windows**：[apps/windows](apps/windows)，Tauri 2 托盘 App（待 Windows 实机编译）。
+- **Magpie**：[magpie-plugin](magpie-plugin)，侧栏快照 + `rage_*` 工具 + 实时 hooks；本地相似/可选 embedding 搜索。
+
+安装与接入细节见 [integrations/README.md](integrations/README.md) 和 [HANDOFF.md](HANDOFF.md)。
+
+## 开发与测试
+
+```bash
+python3 -m compileall -q src tests
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+cd magpie-plugin && npm test
+```
+
+Python 测试包括词库/评分回归、四个解析器 fixture、MCP、实时 ingest 和本地/向量检索；Magpie 测试覆盖四种请求/回复形状的消息提取和侧栏快照。
+
+## 已知限制
+
+- 这是关键词 + 规则的 v0.1，不做 ML 情绪分类；反讽、压抑的抱怨和跨语言表达可能漏掉。
+- 小说/粘贴过滤是启发式的：它会跳过绝大多数创作提示，但可能把「你写的小说第三章太差」之外的少量真实不满一起跳过。
+- Claude.ai 导出没有逐条模型；ChatGPT 解析器还没有真实导出验证。
+- 破防指数是个人历史百分位，不是跨用户排行榜；样本少的周会标注。
+- 案发现场的摘录围绕命中词，不展示整段粘贴。
+
+## 后续
+
+Windows 实机编译、真实 Magpie 安装验证、macOS 原生交互回归、整活版真实数据 dashboard、`rage label` 校准、macOS 签名/公证与 Windows 安装包。架构和阶段见 [形态方案.md](形态方案.md)，当前进度和未验证项见 [HANDOFF.md](HANDOFF.md)。
+
+## License
+
+MIT，见 [LICENSE](LICENSE)。

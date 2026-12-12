@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>破防档案</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="head">
+    <div class="brand">
+      <img src="icon.svg" alt="" width="28" height="28">
+      <div>
+        <h1>破防档案</h1>
+        <p>AI Rage Monitor · 本地快照</p>
+      </div>
+    </div>
+    <span id="state" class="pill"><i></i>读取中</span>
+  </header>
+
+  <main id="board">
+    <section class="hero">
+      <div class="hero-top">
+        <span class="eyebrow">本周破防指数</span>
+        <span id="level" class="level">—</span>
+      </div>
+      <div class="score"><b id="index">—</b><span>/ 100</span></div>
+      <p id="delta" class="delta">正在读取本地数据…</p>
+    </section>
+
+    <section class="stats" aria-label="今日">
+      <div><b id="today">—</b><span>今天破防</span></div>
+      <div><b id="hour">—</b><span>最近 1 小时</span></div>
+      <div><b id="per100">—</b><span>每百条</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>现在最气人</h2><span id="modelsNote" class="muted"></span></div>
+      <div id="models" class="models"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>最近案发</h2><span id="caseTime" class="muted"></span></div>
+      <blockquote id="caseText">—</blockquote>
+      <p id="caseMeta" class="meta"></p>
+    </section>
+
+    <p id="fault" class="fault" hidden></p>
+  </main>
+
+  <footer class="foot">
+    <span id="sources">—</span>
+    <span id="scan">—</span>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
