@@ -198,16 +198,33 @@
     return date ? WEEKDAYS[(date.getDay() + 6) % 7] : "—";
   }
 
-  async function api(path, query = {}) {
+  async function request(path, { method = "GET", query = {}, body } = {}) {
     const url = new URL(path, location.origin);
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== null && value !== "") {
         url.searchParams.set(key, value);
       }
     }
-    const response = await fetch(url, { headers: { "X-Rage-Token": token } });
-    if (!response.ok) throw new Error(`${path} ${response.status}`);
-    return response.json();
+    const headers = { "X-Rage-Token": token };
+    const options = { method, headers };
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(url, options);
+    const text = await response.text();
+    let payload = {};
+    try {
+      payload = text ? JSON.parse(text) : {};
+    } catch (_) {
+      payload = { error: text };
+    }
+    if (!response.ok) throw new Error(payload.error || `${path} ${response.status}`);
+    return payload;
+  }
+
+  async function api(path, query = {}) {
+    return request(path, { query });
   }
 
   async function loadReport() {
@@ -229,6 +246,185 @@
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   }
 
+  let settingsInitialized = false;
+
+  function initSettings() {
+    if (settingsInitialized) return;
+    const toggle = document.getElementById("settingsToggle");
+    const modal = document.getElementById("settingsModal");
+    if (!toggle || !modal) return;
+    settingsInitialized = true;
+    const close = document.getElementById("closeSettings");
+    const editor = document.getElementById("lexiconEditor");
+    const source = document.getElementById("lexiconSource");
+    const save = document.getElementById("lexiconSave");
+    const rescan = document.getElementById("lexiconRescan");
+    const reset = document.getElementById("lexiconReset");
+    const lexiconStatus = document.getElementById("lexiconStatus");
+
+    function setStatus(message, kind = "") {
+      if (!lexiconStatus) return;
+      lexiconStatus.textContent = message;
+      lexiconStatus.classList.toggle("is-error", kind === "error");
+      lexiconStatus.classList.toggle("is-ok", kind === "ok");
+    }
+
+    function updateSource(payload) {
+      if (!source) return;
+      const kind = payload.source === "custom" ? "自定义" : "默认";
+      source.textContent = `${kind} · v${payload.version || "?"}`;
+    }
+
+    async function loadLexicon() {
+      if (!editor) return;
+      setStatus("读取词库…");
+      try {
+        const payload = await request("/api/lexicon");
+        editor.value = JSON.stringify(payload.lexicon || {}, null, 2);
+        updateSource(payload);
+        setStatus("已载入当前词库。内置词条不可删除，新增词条会写入用户覆盖。", "ok");
+      } catch (error) {
+        setStatus(`读取失败：${error.message}`, "error");
+        if (source) source.textContent = "接口未连接";
+      }
+    }
+
+    function openSettings() {
+      modal.classList.add("open");
+      modal.setAttribute("aria-hidden", "false");
+      close?.focus();
+      loadLexicon();
+    }
+
+    function closeSettings() {
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden", "true");
+      toggle.focus();
+    }
+
+    async function saveLexicon() {
+      if (!editor) throw new Error("词库编辑器不可用");
+      let data;
+      try {
+        data = JSON.parse(editor.value || "{}");
+      } catch (error) {
+        throw new Error(`JSON 格式错误：${error.message}`);
+      }
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new Error("词库必须是 JSON 对象");
+      }
+      setStatus("保存中…");
+      const payload = await request("/api/lexicon", {
+        method: "POST",
+        body: { lexicon: data },
+      });
+      if (payload.lexicon) editor.value = JSON.stringify(payload.lexicon, null, 2);
+      updateSource(payload);
+      setStatus(
+        "已保存。新扫描和实时 ingest 使用新词库；历史评分要重算才会变。",
+        "ok",
+      );
+      return payload;
+    }
+
+    toggle.addEventListener("click", openSettings);
+    close?.addEventListener("click", closeSettings);
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) closeSettings();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && modal.classList.contains("open")) closeSettings();
+    });
+
+    document.querySelectorAll("[data-style]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const style = button.dataset.style;
+        if (!style) return;
+        if (style === mode) {
+          closeSettings();
+          return;
+        }
+        try {
+          localStorage.setItem("rage-mode", style);
+        } catch (_) {
+          /* private mode */
+        }
+        location.href = reportUrlFor(style);
+      });
+    });
+
+    save?.addEventListener("click", async () => {
+      try {
+        await saveLexicon();
+      } catch (error) {
+        setStatus(error.message, "error");
+      }
+    });
+
+    let rescanArmed = false;
+    let rescanTimer = null;
+    rescan?.addEventListener("click", async () => {
+      if (!rescanArmed) {
+        rescanArmed = true;
+        rescan.textContent = "再点一次确认";
+        setStatus("保存并重算会按现有消息重新打分，不读源、不清库；再点一次确认。", "error");
+        clearTimeout(rescanTimer);
+        rescanTimer = setTimeout(() => {
+          rescanArmed = false;
+          rescan.textContent = "保存并重算全部";
+          setStatus("");
+        }, 4000);
+        return;
+      }
+      rescanArmed = false;
+      clearTimeout(rescanTimer);
+      rescan.textContent = "保存并重算全部";
+      try {
+        await saveLexicon();
+        setStatus("正在按现有消息重新打分…");
+        await request("/api/rescore", { method: "POST", body: {} });
+        setStatus("重算完成，正在刷新…", "ok");
+        setTimeout(() => location.reload(), 600);
+      } catch (error) {
+        setStatus(error.message, "error");
+      }
+    });
+
+    let resetArmed = false;
+    let resetTimer = null;
+    reset?.addEventListener("click", async () => {
+      if (!resetArmed) {
+        resetArmed = true;
+        reset.textContent = "再点一次确认";
+        setStatus("恢复默认会删除自定义词库覆盖；再点一次确认。", "error");
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => {
+          resetArmed = false;
+          reset.textContent = "恢复默认";
+          setStatus("");
+        }, 4000);
+        return;
+      }
+      resetArmed = false;
+      clearTimeout(resetTimer);
+      reset.textContent = "恢复默认";
+      try {
+        setStatus("恢复中…");
+        const payload = await request("/api/lexicon/reset", {
+          method: "POST",
+          body: {},
+        });
+        if (payload.lexicon && editor) editor.value = JSON.stringify(payload.lexicon, null, 2);
+        updateSource(payload);
+        setStatus("已恢复默认。历史评分要重算才会变。", "ok");
+      } catch (error) {
+        setStatus(error.message, "error");
+      }
+    });
+
+    document.documentElement.dataset.settingsReady = "1";
+  }
+
   window.RageReport = {
     token,
     period,
@@ -236,6 +432,8 @@
     params,
     WEEKDAYS,
     api,
+    request,
+    initSettings,
     loadReport,
     reportUrlFor,
     todayLabel,
@@ -257,4 +455,10 @@
     heatColorSimple,
     weekdayOf,
   };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initSettings, { once: true });
+  } else {
+    initSettings();
+  }
 })();

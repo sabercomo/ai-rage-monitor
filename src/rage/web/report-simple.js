@@ -673,6 +673,7 @@
   async function init() {
     applyTheme(theme, false);
     bindUi();
+    R.initSettings();
     try {
       const payload = await R.loadReport();
       data = payload.data;

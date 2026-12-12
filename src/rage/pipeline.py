@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import sys
@@ -228,6 +229,100 @@ def _iter_source(
             for conversation in antigravity.iter_conversations(root, max_files=max_files)
         )
     return ()
+
+
+def rescore(
+    db_path: str | Path,
+    *,
+    lexicon_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Rescore existing stored messages without reading source logs or clearing the DB."""
+    lex = Lexicon.load_default() if lexicon_path is None else Lexicon.load(lexicon_path)
+    conn = store.connect(db_path)
+    run_id = store.start_scan_run(conn)
+    conversations = 0
+    human_messages = 0
+    events = 0
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, source, source_id, title, project, model, started_at, ended_at
+            FROM conversations ORDER BY id
+            """
+        ).fetchall()
+        for row in rows:
+            prefix = f"{row['id']}:"
+            message_rows = conn.execute(
+                """
+                SELECT id, role, ts, text, model, project, meta
+                FROM messages WHERE conversation_id = ?
+                ORDER BY COALESCE(ts, ''), rowid
+                """,
+                (row["id"],),
+            ).fetchall()
+            messages: list[Message] = []
+            for item in message_rows:
+                message_id = str(item["id"])
+                if message_id.startswith(prefix):
+                    message_id = message_id[len(prefix):]
+                try:
+                    meta = json.loads(item["meta"] or "{}")
+                except json.JSONDecodeError:
+                    meta = {}
+                messages.append(
+                    Message(
+                        source=row["source"],
+                        source_id=row["source_id"],
+                        message_id=message_id,
+                        role=item["role"],
+                        text=item["text"] or "",
+                        ts=parse_iso(item["ts"]),
+                        model=item["model"],
+                        project=item["project"],
+                        meta=meta,
+                    )
+                )
+            conversation = Conversation(
+                source=row["source"],
+                source_id=row["source_id"],
+                title=row["title"] or "",
+                project=row["project"],
+                model=row["model"],
+                started_at=parse_iso(row["started_at"]),
+                ended_at=parse_iso(row["ended_at"]),
+                messages=messages,
+            )
+            scores = _finalize(conversation, lex)
+            if not scores:
+                continue
+            store.save_conversation(conn, conversation, scores, lex.version)
+            conversations += 1
+            human_messages += sum(1 for message in conversation.messages if message.role == "user")
+            events += sum(1 for result in scores.values() if result.is_event)
+        counts = store.db_counts(conn)
+        store.finish_scan_run(
+            conn,
+            run_id,
+            {
+                "mode": "rescore",
+                "total": {
+                    "conversations": conversations,
+                    "human_messages": human_messages,
+                    "events": events,
+                },
+            },
+        )
+        return {
+            "db": str(Path(db_path).expanduser()),
+            "mode": "rescore",
+            "conversations": counts.get("conversations", conversations),
+            "human_messages": counts.get("human_messages", human_messages),
+            "events": counts.get("events", events),
+            "lexicon_version": lex.version,
+            "score_version": store.SCORE_VERSION,
+        }
+    finally:
+        conn.close()
 
 
 def scan(

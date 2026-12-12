@@ -14,7 +14,7 @@
 - 视觉两套，用户已确认：
   - **整活版（默认）**：[mockups/index.html](mockups/index.html)
   - **简洁版**：[mockups/simple.html](mockups/simple.html)
-  - 桌面壳的「界面风格」菜单切换；网页用 `/report?style=fun`（默认）或 `/report?style=simple`；两套共用同一份数据与指标。
+  - 桌面壳的「界面风格」菜单切换；网页在报告页右上角「设置」弹窗切换，也可用 `/report?style=fun`（默认）或 `/report?style=simple`；两套共用同一份数据与指标。
 - 桌面形态（用户已确认）：
   - **macOS：Swift/AppKit + WKWebView**；菜单栏 icon + popover，固定后用 `NSPanel`（所有 Space）。
   - **Windows：Tauri 2 + WebView2**；右下角系统托盘，`tray-icon` + `positioner` 贴任务栏，固定后 Topmost（当前虚拟桌面）。
@@ -42,7 +42,7 @@ src/rage/
   data/lexicon_zh.json         # 中文词库 v0.3
   ingest/{claude_code,codex,antigravity,claude_ai,chatgpt}.py
   web/                         # compact.html/js、report.html（整活）、report-simple.html（简洁）、report-common.js、report.js、report-simple.js、vendor/tailwindcss.js
-tests/                         # 71 个 Python 测试（当前工作树；含并行会话尚未提交的 serve 配置测试）
+tests/                         # 72 个 Python 测试（当前工作树；含并行会话尚未提交的 serve 配置测试）
 tools/                         # build_web.py、make_tray_icons.py、serve_dev.sh
 integrations/claude-code/      # Claude Code 插件：.mcp.json、/rage、skill
 integrations/codex/            # Codex skill
@@ -70,7 +70,7 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 ## 3. 最后一次真实扫描（2026-12-12）
 
-**455 会话 / 3,471 用户消息 / 187 次破防（5.4/100），扫描 8–9 秒。**
+**457 会话 / 3,491 用户消息 / 187 次破防（5.4/100），扫描 8–9 秒；重算约 4 秒。**
 （默认库 `~/Library/Application Support/AIRageMonitor/rage.sqlite`；`.data` 开发库仍是旧快照，未随这次增量重算更新。）
 
 | 来源 | 会话 | 用户消息 | 事件 |
@@ -79,7 +79,7 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 | Codex | 38 | 720 | 76 |
 | Antigravity | 22 | 266 | 9 |
 | Claude.ai | 93 | 530 | 15 |
-| Magpie | 1 | 5 | 0 |
+| Magpie | 3 | 25 | 0 |
 
 本周（2026-12-07）：10.1/100，指数 97/100（历史百分位），基线 3.5/100，31 个样本周。
 
@@ -148,9 +148,10 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 - 默认绑 `127.0.0.1`；随机端口；token 写 `runtime.json`（0600）；`RAGE_DB` 决定目录。
 - 页面：`/compact`（从已确认的 menubar 样稿抽取，400px 面板）、`/report`（整活版真实数据报告）、`/report?style=simple`（简洁版真实数据报告）。
-- 两套报告都读同一份 `/api/summary`：整活版用 `report.js` + 内联设计令牌，简洁版用 `report-simple.js` + vendored Tailwind；共用 `report-common.js`。默认 90 天，`?period=all` 可切全量。页面内不另放风格开关，切换走桌面壳或查询参数，和确认稿一致。
+- 两套报告都读同一份 `/api/summary`：整活版用 `report.js` + 内联设计令牌，简洁版用 `report-simple.js` + vendored Tailwind；共用 `report-common.js`。默认 90 天，`?period=all` 可切全量。
+- 两套报告页右上角都有「设置」入口：上半部切换整活 / 简洁（写 localStorage 并跳转 `style` 查询参数），下半部编辑完整有效词库 JSON，支持保存、保存并重算全部、恢复默认；读写 `/api/lexicon`（GET / POST / reset），保存并重算全部走 `/api/rescore`（只按现有消息重新打分，不读源、不清库），内置词条不可删。
 - 为报告新增的摘要字段：`human_conversations`、`period_start/end`、`category_counts`、`previous`（等长上期对比）、`heatmap` 7×24、`heat_peak`、`worst_week`、`top_cases.match_terms`、模型 `first_seen`。
-- API：`/api/summary`、`/api/status`、`/api/search`、`/api/case`、`/api/explain`、`/api/scan`、`/api/ingest`、`/api/index`、`/api/lexicon`（GET / POST / reset）；SSE `/events`。
+- API：`/api/summary`、`/api/status`、`/api/search`、`/api/case`、`/api/explain`、`/api/scan`、`/api/rescore`、`/api/ingest`、`/api/index`、`/api/lexicon`（GET / POST / reset）；SSE `/events`。
 - `/api/summary` 的 compact 额外给 `today_events`、`last_hour_events`、`sparkline`、`delta_rate`、`latest_case`。
 - `tools/build_web.py` 从 `mockups/menubar.html` 重新生成 compact 模板；改样稿后要重跑。
 
@@ -200,21 +201,21 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 - 用户覆盖文件默认在数据库同目录 `lexicon_user.json`；`RAGE_LEXICON` 可覆盖路径。
 - 格式只包含增量：`terms`、`patterns`、`safe_patterns`，按内置的六个类别组织；只追加，内置词条不可删。
 - 词库版本显示为 `0.3+user-<hash>`；新词只影响之后的 scan/ingest，已有数据要重扫。
-- CLI：`rage lexicon path/list/add/remove/reset`，支持 `--category` 和 `--regex`。
-- 本地 API：`GET /api/lexicon`、`POST /api/lexicon`（body `{lexicon}`，服务端只保存相对内置的增量）、`POST /api/lexicon/reset`；都需要 `X-Rage-Token`。报告页设置弹窗由并行会话接这个契约。
+- CLI：`rage lexicon path/list/add/remove/reset`，支持 `--category` 和 `--regex`；`rage rescore` 只按现有消息重算。
+- 本地 API：`GET /api/lexicon`、`POST /api/lexicon`（body `{lexicon}`，服务端只保存相对内置的增量）、`POST /api/lexicon/reset`、`POST /api/rescore`（安全重算，不清库）；都需要 `X-Rage-Token`。报告页设置弹窗已接这个契约：风格切换、词库编辑、保存、恢复默认、保存并重算。
 - MCP：`rage_lexicon`（list/add/remove）。
-- 测试：`tests/test_user_lexicon.py` 覆盖叠加、删除、正则、内置词保护、有效词库往返、reset 和坏文件忽略。
+- 测试：`tests/test_user_lexicon.py` 覆盖叠加、删除、正则、内置词保护、有效词库往返、reset、rescore 和坏文件忽略。
 ---
 
 ## 6. 验证状态
 
-- Python：当前工作树 71 tests OK（本任务新增报告摘要、词库与用户词库测试；另有并行会话尚未提交的 serve 配置测试）；五个解析器 fixture（含 Antigravity protobuf）；评分回归；MCP；ingest 会话上下文/去重；bigram 与 embedding 检索。
+- Python：当前工作树 72 tests OK（本任务新增报告摘要、词库与用户词库测试；另有并行会话尚未提交的 serve 配置测试）；五个解析器 fixture（含 Antigravity protobuf）；评分回归；MCP；ingest 会话上下文/去重；bigram 与 embedding 检索。
 - Node/Magpie：12 tests OK（新增远程 daemon 配置与 API 测试）；语法检查通过。
 - 页面：Chrome / Playwright 在真实 DB 上验证两套报告（1440px 桌面、390px 手机）：数据、图表、热力、案发现场、弹窗、弹幕/冷静/打码、趋势表、简洁版明暗主题均可用；无 console error、无外网请求、无横向溢出。400px compact 和 380px Magpie page 也已截图。截图中包含真实对话片段，只作本地验证，不要提交到仓库。
 - macOS：build + 启动 + daemon 请求验证；未做原生 UI 截图。
 - Windows：未编译。
 - Magpie：路径插件已装并 on；5 个工具、页面、async hook 均加载；页快照写真实数据；真实网关请求的 user+assistant 已成功 ingest；tool_result / harness 过滤后不再污染；页面已在真实 Magpie 侧栏显示（94 分，来源含 Antigravity）。
-- 真实扫描：8–9 秒；默认库 455 / 3,471 / 187（`.data` 开发库未随这次增量重算更新）。
+- 真实扫描：8–9 秒；默认库 457 / 3,491 / 187；`/api/rescore` 实测约 4 秒且计数不变（`.data` 开发库未随这次重算更新）。
 - 词库 0.3 真实库重算：重扫前 3,438 条用户消息 / 178 个事件，旧/新词库对比新增 0 个事件（新词只出现在创意写作、整条跳过）；增量重扫后 3,471 / 187，增量来自期间新消息。截图示例「你tm 是猪」0.94、「有什么毛病」0.80、「你管那么多…傻逼」0.97、「谁让你替我做决定」0.87，均已入库并计为事件。
 
 **未验证/待办**：

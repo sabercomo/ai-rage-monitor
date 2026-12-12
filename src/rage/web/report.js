@@ -667,6 +667,7 @@
 
   async function init() {
     bindStaticUi();
+    R.initSettings();
     try {
       const payload = await R.loadReport();
       data = payload.data;

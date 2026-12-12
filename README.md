@@ -46,7 +46,7 @@
 
 - 用户词库默认在数据库同目录的 `lexicon_user.json`；`RAGE_LEXICON` 可指定其他路径。
 - 只追加，不改内置词条；内置词条不能删除。`--lexicon` 仍是整份替换内置词库，不叠加用户词库。
-- 新词条在下次 `rage scan` 或 Magpie ingest 时生效；已有数据要重跑一次 `rage scan` 才会按新词重算。
+- 新词条在下次 `rage scan` 或 Magpie ingest 时生效；已有数据用 `rage rescore` 按现有消息重新打分（不读源、不清库）。
 - 自定义后词库版本会显示为 `0.3+user-<hash>`，便于知道这批分数用了哪份覆盖。
 
 ```bash
@@ -56,9 +56,10 @@ rage lexicon add "你[们您]大爷" --category profanity --regex
 rage lexicon list
 rage lexicon remove "你大爷" --category profanity
 rage lexicon reset
+rage rescore
 ```
 
-分类可选：`profanity`、`rework`、`despair`、`doubt`、`repeat`、`punctuation`。报告页的设置弹窗也通过本地 `/api/lexicon` 读写同一份用户词库。
+分类可选：`profanity`、`rework`、`despair`、`doubt`、`repeat`、`punctuation`。报告页的设置弹窗也通过本地 `/api/lexicon` 读写同一份用户词库；「保存并重算全部」调用 `POST /api/rescore`，只按现有消息重新打分，不读源、不清库。
 
 ## 安装
 

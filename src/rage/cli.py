@@ -338,6 +338,23 @@ def _cmd_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_rescore(args: argparse.Namespace) -> int:
+    db_path = Path(args.db).expanduser() if args.db else store.default_db_path()
+    if not db_path.exists():
+        print(f"数据库不存在：{db_path}\n先跑 rage scan。", file=sys.stderr)
+        return 2
+    result = pipeline.rescore(db_path, lexicon_path=args.lexicon)
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(
+            f"重算完成 · {result['conversations']} 会话 / "
+            f"{result['human_messages']} 用户消息 / {result['events']} 次破防 · "
+            f"词库 {result['lexicon_version']}"
+        )
+    return 0
+
+
 def _cmd_lexicon(args: argparse.Namespace) -> int:
     path = args.path.expanduser() if getattr(args, "path", None) else store.default_lexicon_path()
     action = args.lexicon_action
@@ -494,6 +511,12 @@ def build_parser() -> argparse.ArgumentParser:
     explain.add_argument("--lexicon", type=Path, help="整份替换内置词库 JSON（用于类别标签；默认自动叠加用户词库）")
     explain.add_argument("--json", action="store_true")
     explain.set_defaults(func=_cmd_explain)
+
+    rescore = sub.add_parser("rescore", help="按现有消息重新打分（不读源、不清库）")
+    rescore.add_argument("--db", type=Path, help="SQLite 路径")
+    rescore.add_argument("--lexicon", type=Path, help="整份替换内置词库 JSON（默认自动叠加用户词库）")
+    rescore.add_argument("--json", action="store_true")
+    rescore.set_defaults(func=_cmd_rescore)
 
     lexicon = sub.add_parser("lexicon", help="管理用户自定义词库（叠加在内置词库上）")
     lexicon_sub = lexicon.add_subparsers(dest="lexicon_action", required=True)

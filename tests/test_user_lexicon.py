@@ -109,6 +109,36 @@ class UserLexiconTests(unittest.TestCase):
             conn.close()
         self.assertTrue(row["lexicon_version"].startswith("0.3+user-"))
 
+
+    def test_rescore_recomputes_existing_messages_without_clearing(self):
+        db = Path(self.tmp.name) / "rage.sqlite"
+        with patch.dict(os.environ, {"RAGE_LEXICON": str(self.path)}):
+            first = pipeline.ingest_turn(
+                db,
+                {
+                    "session": "rescore-test",
+                    "model": "test-model",
+                    "user_text": "你大爷",
+                    "ts": "2026-12-12T10:00:00Z",
+                },
+            )
+        self.assertFalse(first["is_event"])
+        add_user_terms(self.path, ["你大爷"], "profanity")
+        with patch.dict(os.environ, {"RAGE_LEXICON": str(self.path)}):
+            result = pipeline.rescore(db)
+        self.assertEqual(result["events"], 1)
+        self.assertEqual(result["human_messages"], 1)
+        conn = store.connect(db)
+        try:
+            row = conn.execute(
+                "SELECT is_event, lexicon_version FROM scores WHERE message_id = ?",
+                (first["message_id"],),
+            ).fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(row["is_event"], 1)
+        self.assertTrue(row["lexicon_version"].startswith("0.3+user-"))
+
     def test_summary_of_missing_file(self):
         summary = user_lexicon_summary(self.path)
         self.assertFalse(summary["exists"])

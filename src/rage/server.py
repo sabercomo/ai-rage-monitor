@@ -301,12 +301,29 @@ class Handler(BaseHTTPRequestHandler):
             if not self._authorized():
                 self._error(401, "unauthorized")
                 return
+            self._read_json()
             try:
                 result = reset_user_lexicon(store.default_lexicon_path())
             except OSError as exc:
                 self._error(400, str(exc))
                 return
             self._json({"ok": True, **result})
+            return
+        if path == "/api/rescore":
+            if not self._authorized():
+                self._error(401, "unauthorized")
+                return
+            payload = self._read_json()
+            try:
+                result = pipeline.rescore(
+                    self.server.db_path,
+                    lexicon_path=payload.get("lexicon") or None,
+                )
+            except Exception as exc:
+                print(f"[rage-serve] rescore error: {exc}", file=sys.stderr)
+                self._error(400, str(exc))
+                return
+            self._json(result)
             return
         if path == "/api/scan":
             if not self._authorized():

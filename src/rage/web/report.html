@@ -1224,6 +1224,40 @@
     font-weight: 900;
   }
   .style-option.is-active .style-badge { background: var(--red); color: #fff; }
+  .settings-modal .modal-box { max-width: 780px; }
+  .settings-section { margin-top: 20px; }
+  .settings-section:first-child { margin-top: 0; }
+  .settings-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .settings-label { font-size: 14px; font-weight: 900; }
+  .settings-source {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    padding: 1px 8px;
+    background: var(--card-yellow);
+  }
+  .settings-note { margin: 6px 0 0; font-size: 12px; line-height: 1.6; font-weight: 600; color: var(--ink-2); }
+  .lexicon-editor {
+    width: 100%;
+    min-height: 260px;
+    margin-top: 10px;
+    padding: 12px;
+    border: 3px solid var(--ink);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.5;
+    resize: vertical;
+    box-shadow: var(--shadow-sm);
+  }
+  .settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+  .settings-status { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+  .settings-status.is-error { color: var(--red); }
+  .settings-status.is-ok { color: #0B7A3E; }
   @media (max-width: 640px) {
     .settings-grid { grid-template-columns: 1fr; }
   }
@@ -1295,6 +1329,7 @@
       <button id="danmakuToggle" type="button" class="comic-btn" aria-pressed="true" title="开关顶部吐槽弹幕">💬 弹幕</button>
       <button id="calmToggle" type="button" class="comic-btn" aria-pressed="false" title="关闭晃动与动画">🧘 冷静降噪</button>
       <button id="redactToggle" type="button" class="comic-btn btn-red" aria-pressed="false" title="模糊敏感引文以便截图分享">🫣 分享打码</button>
+      <button id="settingsToggle" type="button" class="comic-btn" aria-haspopup="dialog" title="界面风格与自定义词库">🎛️ 设置</button>
     </div>
   </div>
 </header>
@@ -1748,6 +1783,53 @@
   </div>
 </div>
 
+
+<!-- Display & Custom Lexicon Settings Modal -->
+<div id="settingsModal" class="modal-backdrop settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <h3 id="settingsTitle">🎛️ 设置</h3>
+        <div class="modal-sub">界面风格 · 自定义词库</div>
+      </div>
+      <button id="closeSettings" type="button" class="comic-btn" aria-label="关闭设置">✕ 关闭</button>
+    </div>
+    <div class="modal-body">
+      <section class="settings-section">
+        <div class="settings-section-head">
+          <div class="settings-label">界面风格</div>
+        </div>
+        <div class="settings-grid">
+          <button type="button" class="style-option" data-style="simple">
+            <b>📄 简洁版</b>
+            <small>白纸卡片、数据优先，保留明暗主题与证据回溯。</small>
+            <span class="style-badge">切过去</span>
+          </button>
+          <button type="button" class="style-option is-active" data-style="fun" aria-current="true">
+            <b>💥 整活版</b>
+            <small>漫画通缉榜、红温黄豆、弹幕与拍桌粒子。</small>
+            <span class="style-badge">当前</span>
+          </button>
+        </div>
+        <p class="settings-note">切换只换外观，分析结果不变；会记住选择。</p>
+      </section>
+      <section class="settings-section">
+        <div class="settings-section-head">
+          <div class="settings-label">自定义词库</div>
+          <span id="lexiconSource" class="settings-source">读取中…</span>
+        </div>
+        <p class="settings-note">编辑完整词库 JSON 后保存。内置词条不会被删除，新增的 terms / patterns / safe_patterns 会写入用户覆盖；「保存并重算全部」会让历史评分也使用新词库。</p>
+        <textarea id="lexiconEditor" class="lexicon-editor" spellcheck="false" placeholder='{"version":"0.3","categories":{...}}'></textarea>
+        <div class="settings-actions">
+          <button id="lexiconSave" type="button" class="comic-btn btn-red">保存</button>
+          <button id="lexiconRescan" type="button" class="comic-btn">保存并重算全部</button>
+          <button id="lexiconReset" type="button" class="comic-btn">恢复默认</button>
+          <span id="lexiconStatus" class="settings-status" role="status" aria-live="polite"></span>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
 
 <script src="/static/report-common.js"></script>
 <script src="/static/report.js"></script>
