@@ -40,6 +40,26 @@
 
 阈值和词表都可以用 `--lexicon` 换成自己的 JSON；词库版本写在数据库里，便于以后重算。
 
+## 用户自定义词库
+
+默认使用内置词库，也可以叠加自己的词条，不必改源码。
+
+- 用户词库默认在数据库同目录的 `lexicon_user.json`；`RAGE_LEXICON` 可指定其他路径。
+- 只追加，不改内置词条；内置词条不能删除。`--lexicon` 仍是整份替换内置词库，不叠加用户词库。
+- 新词条在下次 `rage scan` 或 Magpie ingest 时生效；已有数据要重跑一次 `rage scan` 才会按新词重算。
+- 自定义后词库版本会显示为 `0.3+user-<hash>`，便于知道这批分数用了哪份覆盖。
+
+```bash
+rage lexicon path
+rage lexicon add "你大爷" --category profanity
+rage lexicon add "你[们您]大爷" --category profanity --regex
+rage lexicon list
+rage lexicon remove "你大爷" --category profanity
+rage lexicon reset
+```
+
+分类可选：`profanity`、`rework`、`despair`、`doubt`、`repeat`、`punctuation`。报告页的设置弹窗也通过本地 `/api/lexicon` 读写同一份用户词库。
+
 ## 安装
 
 需要 Python 3.11+，没有第三方依赖。
@@ -113,7 +133,7 @@ Windows 默认数据库为 `%LOCALAPPDATA%\AIRageMonitor\rage.sqlite`。
 
 ## 接入与桌面壳
 
-- **MCP**：`rage-mcp`，工具 `rage_summary / rage_search / rage_case / rage_leaderboard / rage_explain / rage_status / rage_scan`。
+- **MCP**：`rage-mcp`，工具 `rage_summary / rage_search / rage_case / rage_leaderboard / rage_explain / rage_status / rage_scan / rage_lexicon`。
 - **Claude Code**：[integrations/claude-code](integrations/claude-code)，`/rage` + `rage-monitor` skill。
 - **Codex**：[integrations/codex/rage-monitor/SKILL.md](integrations/codex/rage-monitor/SKILL.md)。
 - **本地面板服务**：`rage serve`，127.0.0.1 + token，提供 `/compact`、`/report`（整活版，默认）、`/report?style=simple`（简洁版）、JSON API 和 SSE。两套报告共用同一份真实数据和指标。
@@ -131,7 +151,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 cd magpie-plugin && npm test
 ```
 
-Python 测试包括词库/评分回归、五个解析器 fixture（Claude Code、Codex、Antigravity、Claude.ai、ChatGPT）、MCP、实时 ingest、报告摘要和本地/向量检索；Magpie 测试覆盖四种请求/回复形状的消息提取和侧栏快照。
+Python 测试包括词库/评分回归、用户词库、五个解析器 fixture（Claude Code、Codex、Antigravity、Claude.ai、ChatGPT）、MCP、实时 ingest、报告摘要和本地/向量检索；Magpie 测试覆盖四种请求/回复形状的消息提取和侧栏快照。
 
 ## 已知限制
 

@@ -24,6 +24,13 @@ def default_db_path() -> Path:
     return base / "rage.sqlite"
 
 
+def default_lexicon_path() -> Path:
+    override = (os.environ.get("RAGE_LEXICON") or "").strip()
+    if override:
+        return Path(override).expanduser()
+    return default_db_path().parent / "lexicon_user.json"
+
+
 def connect(path: str | Path) -> sqlite3.Connection:
     path = Path(path).expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)

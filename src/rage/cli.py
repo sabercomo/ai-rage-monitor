@@ -8,10 +8,17 @@ from pathlib import Path
 
 from . import pipeline, query, semantic, store
 from .aggregate import SOURCE_LABELS, summary
-from .lexicon import Lexicon
+from .lexicon import (
+    Lexicon,
+    add_user_terms,
+    remove_user_terms,
+    reset_user_lexicon,
+    user_lexicon_summary,
+)
 from .text import shorten
 
 VALID_SOURCES = ("claude_code", "codex", "antigravity", "claude_ai", "chatgpt")
+LEXICON_CATEGORIES = ("profanity", "rework", "despair", "doubt", "repeat", "punctuation")
 
 
 def _normalize_source(value: str) -> str:
@@ -26,6 +33,11 @@ def _local_ts(value: str | None) -> str:
         return dt.astimezone().strftime("%m-%d %H:%M")
     except ValueError:
         return value
+
+
+def _lexicon_for(path: Path | None) -> Lexicon:
+    """Explicit --lexicon replaces the built-in file; otherwise add the user overlay."""
+    return Lexicon.load(path) if path else Lexicon.load_default()
 
 
 def _cmd_scan(args: argparse.Namespace) -> int:
@@ -156,7 +168,7 @@ def _cmd_stats(args: argparse.Namespace) -> int:
         print(f"数据库不存在：{db_path}\n先跑 rage scan。", file=sys.stderr)
         return 2
     conn = store.connect(db_path)
-    lex = Lexicon.load(args.lexicon)
+    lex = _lexicon_for(args.lexicon)
     source = _normalize_source(args.source) if args.source else None
     days = None if args.all else args.days
     data = summary(
@@ -187,7 +199,7 @@ def _cmd_search(args: argparse.Namespace) -> int:
     conn = _open_for_read(db_path)
     if conn is None:
         return 2
-    lex = Lexicon.load(args.lexicon)
+    lex = _lexicon_for(args.lexicon)
     source = _normalize_source(args.source) if args.source else None
     days = None if args.all else args.days
     mode = "keyword"
@@ -244,7 +256,7 @@ def _cmd_case(args: argparse.Namespace) -> int:
     conn = _open_for_read(db_path)
     if conn is None:
         return 2
-    lex = Lexicon.load(args.lexicon)
+    lex = _lexicon_for(args.lexicon)
     case = query.get_case(
         conn,
         args.id,
@@ -279,7 +291,7 @@ def _cmd_explain(args: argparse.Namespace) -> int:
     conn = _open_for_read(db_path)
     if conn is None:
         return 2
-    lex = Lexicon.load(args.lexicon)
+    lex = _lexicon_for(args.lexicon)
     data = query.explain(conn, args.id, labels=lex.labels)
     conn.close()
     if data is None:
@@ -326,6 +338,87 @@ def _cmd_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_lexicon(args: argparse.Namespace) -> int:
+    path = args.path.expanduser() if getattr(args, "path", None) else store.default_lexicon_path()
+    action = args.lexicon_action
+
+    if action == "path":
+        print(path)
+        return 0
+
+    if action == "reset":
+        try:
+            result = reset_user_lexicon(path)
+        except OSError as exc:
+            print(f"用户词库重置失败：{exc}", file=sys.stderr)
+            return 2
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        print(f"已恢复默认词库：{path}")
+        return 0
+
+    if action == "list":
+        try:
+            data = user_lexicon_summary(path)
+        except (OSError, ValueError) as exc:
+            print(f"用户词库读取失败：{exc}", file=sys.stderr)
+            return 2
+        if args.json:
+            print(json.dumps(data, ensure_ascii=False, indent=2))
+            return 0
+        print(f"自定义词库：{path}")
+        if not data["exists"]:
+            print("尚未创建。用 rage lexicon add <词> --category profanity 添加。")
+            return 0
+        if not any(data["terms"].values()) and not any(data["patterns"].values()) and not data[
+            "safe_patterns"
+        ]:
+            print("没有自定义词条。用 rage lexicon add <词> --category profanity 添加。")
+            return 0
+        for section, title in (("terms", "词条"), ("patterns", "正则")):
+            entries = data.get(section) or {}
+            if not entries:
+                continue
+            print(f"\n{title}：")
+            for category, values in entries.items():
+                if values:
+                    print(f"  {category}: {'、'.join(values)}")
+        if data.get("safe_patterns"):
+            print("\n排除正则：")
+            for value in data["safe_patterns"]:
+                print(f"  {value}")
+        return 0
+
+    if action in {"add", "remove"}:
+        operation = add_user_terms if action == "add" else remove_user_terms
+        try:
+            result = operation(path, args.terms, args.category, regex=args.regex)
+        except (OSError, ValueError) as exc:
+            print(f"用户词库操作失败：{exc}", file=sys.stderr)
+            return 2
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        print(f"自定义词库：{path}")
+        if action == "add":
+            if result["added"]:
+                print(f"已添加（{result['category']}）：{'、'.join(result['added'])}")
+            for item in result["skipped"]:
+                print(f"跳过：{item['term']}（{item['reason']}）")
+            if result["added"]:
+                print("下次 rage scan / Magpie ingest 生效；已有数据可再跑一次 rage scan 重算。")
+        else:
+            if result["removed"]:
+                print(f"已删除（{result['category']}）：{'、'.join(result['removed'])}")
+            for item in result["skipped"]:
+                print(f"跳过：{item['term']}（{item['reason']}）")
+        return 0
+
+    print(f"未知操作：{action}", file=sys.stderr)
+    return 2
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
     from . import server
 
@@ -358,7 +451,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--sources", help="逗号分隔：claude_code,codex,antigravity,claude_ai,chatgpt")
     scan.add_argument("--max-files", type=int, default=None, help="每个来源最多读取多少个文件/会话（调试用）")
     scan.add_argument("--reset", action="store_true", help="先清空数据库再扫")
-    scan.add_argument("--lexicon", type=Path, help="自定义词库 JSON")
+    scan.add_argument("--lexicon", type=Path, help="整份替换内置词库 JSON（默认自动叠加用户词库）")
     scan.add_argument("--json", action="store_true")
     scan.set_defaults(func=_cmd_scan)
 
@@ -369,7 +462,7 @@ def build_parser() -> argparse.ArgumentParser:
     stats.add_argument("--source", help="只看某个来源：claude_code,codex,claude_ai,chatgpt")
     stats.add_argument("--min-model-n", type=int, default=50, help="模型上榜最少消息数")
     stats.add_argument("--top", type=int, default=5, help="案发现场条数")
-    stats.add_argument("--lexicon", type=Path, help="自定义词库 JSON（用于类别标签）")
+    stats.add_argument("--lexicon", type=Path, help="整份替换内置词库 JSON（用于类别标签；默认自动叠加用户词库）")
     stats.add_argument("--json", action="store_true")
     stats.set_defaults(func=_cmd_stats)
 
@@ -382,7 +475,7 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--events-only", action="store_true", help="只搜索破防事件")
     search.add_argument("--semantic", action="store_true", help="按本地相似度搜索（有 embedding 索引时用向量）")
     search.add_argument("--limit", type=int, default=20, help="最多返回多少条")
-    search.add_argument("--lexicon", type=Path, help="自定义词库 JSON（用于类别标签）")
+    search.add_argument("--lexicon", type=Path, help="整份替换内置词库 JSON（用于类别标签；默认自动叠加用户词库）")
     search.add_argument("--json", action="store_true")
     search.set_defaults(func=_cmd_search)
 
@@ -391,16 +484,49 @@ def build_parser() -> argparse.ArgumentParser:
     case.add_argument("--db", type=Path, help="SQLite 路径")
     case.add_argument("--context", type=int, default=3, help="前后各显示多少条")
     case.add_argument("--redact", action="store_true", help="遮蔽邮箱、电话、链接和本地路径")
-    case.add_argument("--lexicon", type=Path, help="自定义词库 JSON（用于类别标签）")
+    case.add_argument("--lexicon", type=Path, help="整份替换内置词库 JSON（用于类别标签；默认自动叠加用户词库）")
     case.add_argument("--json", action="store_true")
     case.set_defaults(func=_cmd_case)
 
     explain = sub.add_parser("explain", help="解释一条消息为什么被计为破防")
     explain.add_argument("id", help="消息 id 或 id 后缀")
     explain.add_argument("--db", type=Path, help="SQLite 路径")
-    explain.add_argument("--lexicon", type=Path, help="自定义词库 JSON（用于类别标签）")
+    explain.add_argument("--lexicon", type=Path, help="整份替换内置词库 JSON（用于类别标签；默认自动叠加用户词库）")
     explain.add_argument("--json", action="store_true")
     explain.set_defaults(func=_cmd_explain)
+
+    lexicon = sub.add_parser("lexicon", help="管理用户自定义词库（叠加在内置词库上）")
+    lexicon_sub = lexicon.add_subparsers(dest="lexicon_action", required=True)
+
+    lexicon_list = lexicon_sub.add_parser("list", help="列出用户自定义词条")
+    lexicon_list.add_argument("--path", type=Path, help="用户词库 JSON 路径（默认数据库同目录）")
+    lexicon_list.add_argument("--json", action="store_true")
+    lexicon_list.set_defaults(func=_cmd_lexicon)
+
+    lexicon_path = lexicon_sub.add_parser("path", help="显示用户词库文件路径")
+    lexicon_path.add_argument("--path", type=Path, help="用户词库 JSON 路径（默认数据库同目录）")
+    lexicon_path.set_defaults(func=_cmd_lexicon)
+
+    lexicon_reset = lexicon_sub.add_parser("reset", help="删除用户词库，恢复默认")
+    lexicon_reset.add_argument("--path", type=Path, help="用户词库 JSON 路径（默认数据库同目录）")
+    lexicon_reset.add_argument("--json", action="store_true")
+    lexicon_reset.set_defaults(func=_cmd_lexicon)
+
+    lexicon_add = lexicon_sub.add_parser("add", help="添加自定义词条或正则")
+    lexicon_add.add_argument("terms", nargs="+", help="词条；含空格时请加引号")
+    lexicon_add.add_argument("--category", choices=LEXICON_CATEGORIES, default="profanity")
+    lexicon_add.add_argument("--regex", action="store_true", help="把词条当作正则表达式")
+    lexicon_add.add_argument("--path", type=Path, help="用户词库 JSON 路径（默认数据库同目录）")
+    lexicon_add.add_argument("--json", action="store_true")
+    lexicon_add.set_defaults(func=_cmd_lexicon)
+
+    lexicon_remove = lexicon_sub.add_parser("remove", help="删除自定义词条或正则")
+    lexicon_remove.add_argument("terms", nargs="+", help="词条；含空格时请加引号")
+    lexicon_remove.add_argument("--category", choices=LEXICON_CATEGORIES, default="profanity")
+    lexicon_remove.add_argument("--regex", action="store_true", help="把词条当作正则表达式")
+    lexicon_remove.add_argument("--path", type=Path, help="用户词库 JSON 路径（默认数据库同目录）")
+    lexicon_remove.add_argument("--json", action="store_true")
+    lexicon_remove.set_defaults(func=_cmd_lexicon)
 
     serve = sub.add_parser("serve", help="启动本地面板服务（127.0.0.1）")
     serve.add_argument("--db", type=Path, help="SQLite 路径")

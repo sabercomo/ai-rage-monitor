@@ -23,7 +23,12 @@ from urllib.parse import parse_qs, urlparse
 
 from . import pipeline, query, semantic, store
 from .aggregate import summary as build_summary
-from .lexicon import Lexicon
+from .lexicon import (
+    Lexicon,
+    effective_lexicon_payload,
+    reset_user_lexicon,
+    save_effective_lexicon,
+)
 from .text import redact, shorten
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -141,7 +146,7 @@ def _previous_week_rate(weeks: list[dict[str, Any]], latest_week: str | None) ->
 
 
 def compact_summary(conn, *, redact_text: bool = False) -> dict[str, Any]:
-    labels = Lexicon.load().labels
+    labels = Lexicon.load_default().labels
     data = build_summary(conn, days=7, labels=labels, top_n=5)
     now = datetime.now(timezone.utc)
     data["today_events"] = _count_events_since(conn, _local_midnight_utc())
@@ -166,7 +171,7 @@ def compact_summary(conn, *, redact_text: bool = False) -> dict[str, Any]:
 
 
 def report_summary(conn, *, days: int | None, top_n: int, redact_text: bool = False) -> dict[str, Any]:
-    labels = Lexicon.load().labels
+    labels = Lexicon.load_default().labels
     data = build_summary(conn, days=days, labels=labels, top_n=top_n)
     if redact_text:
         _redact_summary(data)
@@ -278,6 +283,31 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
+        if path == "/api/lexicon":
+            if not self._authorized():
+                self._error(401, "unauthorized")
+                return
+            payload = self._read_json()
+            try:
+                result = save_effective_lexicon(
+                    store.default_lexicon_path(), payload.get("lexicon")
+                )
+            except (OSError, ValueError) as exc:
+                self._error(400, str(exc))
+                return
+            self._json({"ok": True, **result})
+            return
+        if path == "/api/lexicon/reset":
+            if not self._authorized():
+                self._error(401, "unauthorized")
+                return
+            try:
+                result = reset_user_lexicon(store.default_lexicon_path())
+            except OSError as exc:
+                self._error(400, str(exc))
+                return
+            self._json({"ok": True, **result})
+            return
         if path == "/api/scan":
             if not self._authorized():
                 self._error(401, "unauthorized")
@@ -332,6 +362,9 @@ class Handler(BaseHTTPRequestHandler):
         params = self._query()
         redact_text = params.get("redact") in {"1", "true", "yes"}
         try:
+            if path == "/api/lexicon":
+                self._json(effective_lexicon_payload(store.default_lexicon_path()))
+                return
             if path == "/api/summary":
                 days = None if params.get("period") == "all" else int(
                     str(params.get("period", "7d")).rstrip("d") or 7
@@ -438,7 +471,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 conn = self._connect()
                 try:
-                    data = query.explain(conn, message_id, labels=Lexicon.load().labels)
+                    data = query.explain(conn, message_id, labels=Lexicon.load_default().labels)
                 finally:
                     conn.close()
                 if data is None:

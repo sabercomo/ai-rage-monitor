@@ -76,6 +76,7 @@ class McpServerTests(unittest.TestCase):
                 "rage_explain",
                 "rage_status",
                 "rage_scan",
+                "rage_lexicon",
             },
         )
 
@@ -116,6 +117,11 @@ class McpServerTests(unittest.TestCase):
         )
         self.assertEqual(payload["sources"]["claude_code"]["conversations"], 1)
         self.assertEqual(payload["sources"]["claude_code"]["human_messages"], 2)
+
+    def test_lexicon_tool(self):
+        _, payload = _call(self.server, 10, "rage_lexicon", {"action": "list"})
+        self.assertIn(payload["source"], {"default", "custom"})
+        self.assertIn("version", payload)
 
     def test_unknown_tool(self):
         response = self.server.handle(

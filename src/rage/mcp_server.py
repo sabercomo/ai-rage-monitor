@@ -16,7 +16,13 @@ from typing import Any, Callable
 
 from . import pipeline, query, semantic, store
 from .aggregate import SOURCE_LABELS, summary as build_summary
-from .lexicon import Lexicon
+from .lexicon import (
+    Lexicon,
+    add_user_terms,
+    effective_lexicon_payload,
+    remove_user_terms,
+    user_lexicon_summary,
+)
 
 SERVER_NAME = "rage-mcp"
 SERVER_VERSION = "0.1.0"
@@ -40,7 +46,7 @@ def _period_days(period: str | None) -> int | None:
 
 
 def _labels() -> dict[str, str]:
-    return Lexicon.load().labels
+    return Lexicon.load_default().labels
 
 
 def _connect() -> Any:
@@ -186,6 +192,36 @@ def tool_scan(args: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def tool_lexicon(args: dict[str, Any]) -> dict[str, Any]:
+    path = store.default_lexicon_path()
+    action = str(args.get("action") or "list").strip().lower()
+    if action == "list":
+        summary = user_lexicon_summary(path)
+        effective = effective_lexicon_payload(path)
+        return {
+            "path": str(path),
+            "source": effective["source"],
+            "version": effective["version"],
+            "custom": {
+                "terms": summary["terms"],
+                "patterns": summary["patterns"],
+                "safe_patterns": summary["safe_patterns"],
+            },
+        }
+    terms = args.get("terms") or []
+    if isinstance(terms, str):
+        terms = [terms]
+    if not isinstance(terms, list):
+        raise ValueError("terms 必须是字符串数组")
+    category = str(args.get("category") or "profanity")
+    regex = bool(args.get("regex"))
+    if action == "add":
+        return add_user_terms(path, terms, category, regex=regex)
+    if action == "remove":
+        return remove_user_terms(path, terms, category, regex=regex)
+    raise ValueError(f"未知 action：{action}")
+
+
 TOOLS: dict[str, dict[str, Any]] = {
     "rage_summary": {
         "description": (
@@ -313,6 +349,31 @@ TOOLS: dict[str, dict[str, Any]] = {
             "additionalProperties": False,
         },
         "handler": tool_scan,
+    },
+    "rage_lexicon": {
+        "description": (
+            "管理用户自定义词库：查看当前自定义词条，或添加/删除本地词条或正则。"
+            "写入只在本机；新词条在下次 scan/ingest 生效。内置词条不能删除。"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["list", "add", "remove"], "default": "list"},
+                "terms": {
+                    "type": "array",
+                    "items": {"type": "string", "minLength": 1},
+                    "description": "add/remove 时的词条或正则",
+                },
+                "category": {
+                    "type": "string",
+                    "enum": ["profanity", "rework", "despair", "doubt", "repeat", "punctuation"],
+                    "default": "profanity",
+                },
+                "regex": {"type": "boolean", "default": False},
+            },
+            "additionalProperties": False,
+        },
+        "handler": tool_lexicon,
     },
 }
 

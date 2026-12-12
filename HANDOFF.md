@@ -33,7 +33,7 @@ src/rage/
   pipeline.py                  # 会话 finalize、评分、写库、ingest_turn
   store.py                     # SQLite schema（含 embeddings / flags）、counts、default_db_path
   aggregate.py                 # 周期/周度/模型/构成/转移/案发现场摘要
-  lexicon.py                   # 词库加载、评分、长消息/创意写作/引用词表策略
+  lexicon.py                   # 词库加载、用户词库叠加、评分、长消息/创意写作/引用词表策略
   text.py                      # 标签/代码/URL/pasted_content/图片清洗、时间、相似度、脱敏
   query.py                     # search / get_case / explain / leaderboard（CLI、MCP、daemon 共用）
   semantic.py                  # 本地 bigram 相似度 + 可选 OpenAI 兼容 embedding 索引
@@ -42,7 +42,7 @@ src/rage/
   data/lexicon_zh.json         # 中文词库 v0.3
   ingest/{claude_code,codex,antigravity,claude_ai,chatgpt}.py
   web/                         # compact.html/js、report.html（整活）、report-simple.html（简洁）、report-common.js、report.js、report-simple.js、vendor/tailwindcss.js
-tests/                         # 62 个 Python 测试（当前工作树；含并行会话尚未提交的 serve 配置测试）
+tests/                         # 71 个 Python 测试（当前工作树；含并行会话尚未提交的 serve 配置测试）
 tools/                         # build_web.py、make_tray_icons.py、serve_dev.sh
 integrations/claude-code/      # Claude Code 插件：.mcp.json、/rage、skill
 integrations/codex/            # Codex skill
@@ -132,7 +132,7 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 纯 stdlib stdio JSON-RPC，默认只读；`rage_scan` 显式扫描。工具：
 
-`rage_summary`、`rage_search`（可 `semantic=true`）、`rage_case`、`rage_leaderboard`、`rage_explain`、`rage_status`、`rage_scan`。
+`rage_summary`、`rage_search`（可 `semantic=true`）、`rage_case`、`rage_leaderboard`、`rage_explain`、`rage_status`、`rage_scan`、`rage_lexicon`（list/add/remove）。
 
 - 数据库默认 `~/Library/Application Support/AIRageMonitor/rage.sqlite`；`RAGE_DB` 覆盖。
 - `rage_case` / MCP 默认脱敏（邮箱、电话、链接、本地路径），`raw=true` 才返回原文。
@@ -150,10 +150,9 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 - 页面：`/compact`（从已确认的 menubar 样稿抽取，400px 面板）、`/report`（整活版真实数据报告）、`/report?style=simple`（简洁版真实数据报告）。
 - 两套报告都读同一份 `/api/summary`：整活版用 `report.js` + 内联设计令牌，简洁版用 `report-simple.js` + vendored Tailwind；共用 `report-common.js`。默认 90 天，`?period=all` 可切全量。页面内不另放风格开关，切换走桌面壳或查询参数，和确认稿一致。
 - 为报告新增的摘要字段：`human_conversations`、`period_start/end`、`category_counts`、`previous`（等长上期对比）、`heatmap` 7×24、`heat_peak`、`worst_week`、`top_cases.match_terms`、模型 `first_seen`。
-- API：`/api/summary`、`/api/status`、`/api/search`、`/api/case`、`/api/explain`、`/api/scan`、`/api/ingest`、`/api/index`；SSE `/events`。
+- API：`/api/summary`、`/api/status`、`/api/search`、`/api/case`、`/api/explain`、`/api/scan`、`/api/ingest`、`/api/index`、`/api/lexicon`（GET / POST / reset）；SSE `/events`。
 - `/api/summary` 的 compact 额外给 `today_events`、`last_hour_events`、`sparkline`、`delta_rate`、`latest_case`。
 - `tools/build_web.py` 从 `mockups/menubar.html` 重新生成 compact 模板；改样稿后要重跑。
-- Docker：`deploy/docker/` 提供 Dockerfile / compose / README；`rage serve` 支持 `--host` + `RAGE_TOKEN`，`RAGE_DB` 现在 CLI 也生效；Magpie 插件支持 `RAGE_API_URL` + `RAGE_API_TOKEN` 跨容器访问。镜像构建 / 容器实跑未验证（本机 Docker daemon 未运行）。
 
 ### 5.4 macOS
 
@@ -195,11 +194,21 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 - 真实数据：**22 会话 / 266 用户消息 / 9 事件**；`gemini-3.5-flash-lite` n=225，2.7/100。
 - **限制**：Antigravity 的 SQLite 不持久化助手正文（只有用户步骤和 tool steps），所以这个来源只有用户侧评分，AI 认错/防御后的转移率不覆盖它。如果以后格式暴露回复，再补 assistant 侧。
 
+
+### 5.8 用户自定义词库
+
+- 用户覆盖文件默认在数据库同目录 `lexicon_user.json`；`RAGE_LEXICON` 可覆盖路径。
+- 格式只包含增量：`terms`、`patterns`、`safe_patterns`，按内置的六个类别组织；只追加，内置词条不可删。
+- 词库版本显示为 `0.3+user-<hash>`；新词只影响之后的 scan/ingest，已有数据要重扫。
+- CLI：`rage lexicon path/list/add/remove/reset`，支持 `--category` 和 `--regex`。
+- 本地 API：`GET /api/lexicon`、`POST /api/lexicon`（body `{lexicon}`，服务端只保存相对内置的增量）、`POST /api/lexicon/reset`；都需要 `X-Rage-Token`。报告页设置弹窗由并行会话接这个契约。
+- MCP：`rage_lexicon`（list/add/remove）。
+- 测试：`tests/test_user_lexicon.py` 覆盖叠加、删除、正则、内置词保护、有效词库往返、reset 和坏文件忽略。
 ---
 
 ## 6. 验证状态
 
-- Python：当前工作树 62 tests OK（本任务新增报告摘要与词库测试；另有并行会话尚未提交的 serve 配置测试）；五个解析器 fixture（含 Antigravity protobuf）；评分回归；MCP；ingest 会话上下文/去重；bigram 与 embedding 检索。
+- Python：当前工作树 71 tests OK（本任务新增报告摘要、词库与用户词库测试；另有并行会话尚未提交的 serve 配置测试）；五个解析器 fixture（含 Antigravity protobuf）；评分回归；MCP；ingest 会话上下文/去重；bigram 与 embedding 检索。
 - Node/Magpie：12 tests OK（新增远程 daemon 配置与 API 测试）；语法检查通过。
 - 页面：Chrome / Playwright 在真实 DB 上验证两套报告（1440px 桌面、390px 手机）：数据、图表、热力、案发现场、弹窗、弹幕/冷静/打码、趋势表、简洁版明暗主题均可用；无 console error、无外网请求、无横向溢出。400px compact 和 380px Magpie page 也已截图。截图中包含真实对话片段，只作本地验证，不要提交到仓库。
 - macOS：build + 启动 + daemon 请求验证；未做原生 UI 截图。

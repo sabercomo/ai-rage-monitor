@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
 import math
+import os
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -81,6 +85,316 @@ def _looks_like_reference_list(text: str, profanity_hits: list[str]) -> bool:
     return sum(1 for marker in _REFERENCE_MARKERS if marker in text) >= 2
 
 
+USER_LEXICON_VERSION = 1
+
+
+def _empty_user_lexicon() -> dict[str, Any]:
+    return {"version": USER_LEXICON_VERSION, "terms": {}, "patterns": {}, "safe_patterns": []}
+
+
+def _validate_user_lexicon(data: dict[str, Any], categories: set[str] | tuple[str, ...]) -> None:
+    if not isinstance(data, dict):
+        raise ValueError("用户词库必须是 JSON 对象")
+    for section_name in ("terms", "patterns"):
+        section = data.get(section_name, {})
+        if section is None:
+            continue
+        if not isinstance(section, dict):
+            raise ValueError(f"{section_name} 必须是对象")
+        for key, values in section.items():
+            if key not in categories:
+                raise ValueError(f"未知类别：{key}")
+            if not isinstance(values, list):
+                raise ValueError(f"{section_name}.{key} 必须是数组")
+            for value in values:
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"{section_name}.{key} 里有空词条")
+                if section_name == "patterns":
+                    try:
+                        re.compile(value, re.IGNORECASE)
+                    except re.error as exc:
+                        raise ValueError(f"正则无效：{value}（{exc}）") from exc
+    safe = data.get("safe_patterns", [])
+    if safe is None:
+        return
+    if not isinstance(safe, list):
+        raise ValueError("safe_patterns 必须是数组")
+    for value in safe:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("safe_patterns 里有空条目")
+        try:
+            re.compile(value, re.IGNORECASE)
+        except re.error as exc:
+            raise ValueError(f"排除正则无效：{value}（{exc}）") from exc
+
+
+def load_user_lexicon(
+    path: str | Path,
+    categories: set[str] | tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    path = Path(path).expanduser()
+    if not path.exists():
+        return _empty_user_lexicon()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"JSON 解析失败：{exc}") from exc
+    if categories is None:
+        categories = tuple(Lexicon.load().categories)
+    _validate_user_lexicon(data, categories)
+    return data
+
+
+def save_user_lexicon(
+    path: str | Path,
+    data: dict[str, Any],
+    categories: set[str] | tuple[str, ...] | None = None,
+) -> None:
+    path = Path(path).expanduser()
+    if categories is None:
+        categories = tuple(Lexicon.load().categories)
+    _validate_user_lexicon(data, categories)
+    data = copy.deepcopy(data)
+    data.setdefault("version", USER_LEXICON_VERSION)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(f".{path.name}.tmp")
+    temp.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    os.chmod(temp, 0o600)
+    os.replace(temp, path)
+
+
+def merge_user_lexicon(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
+    merged = copy.deepcopy(base)
+    categories = set(merged.get("categories", {}))
+    _validate_user_lexicon(overlay, categories)
+    for section_name in ("terms", "patterns"):
+        for key, values in overlay.get(section_name, {}).items():
+            target = merged["categories"][key].setdefault(section_name, [])
+            for value in values:
+                if value not in target:
+                    target.append(value)
+    safe = merged.setdefault("safe_patterns", [])
+    for value in overlay.get("safe_patterns", []):
+        if value not in safe:
+            safe.append(value)
+    digest = hashlib.sha1(
+        json.dumps(overlay, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+    ).hexdigest()[:8]
+    merged["version"] = f"{base.get('version', 'unknown')}+user-{digest}"
+    return merged
+
+
+def add_user_terms(
+    path: str | Path,
+    terms: list[str] | tuple[str, ...],
+    category: str = "profanity",
+    *,
+    regex: bool = False,
+) -> dict[str, Any]:
+    path = Path(path).expanduser()
+    base = Lexicon.load()
+    if category not in base.categories:
+        raise ValueError(f"未知类别：{category}")
+    data = load_user_lexicon(path, base.categories)
+    section = "patterns" if regex else "terms"
+    target = data.setdefault(section, {}).setdefault(category, [])
+    builtin = base.raw.get("categories", {}).get(category, {}).get(section, [])
+    added: list[str] = []
+    skipped: list[dict[str, str]] = []
+    for item in terms:
+        term = str(item).strip()
+        if not term:
+            continue
+        if regex:
+            try:
+                re.compile(term, re.IGNORECASE)
+            except re.error as exc:
+                raise ValueError(f"正则无效：{term}（{exc}）") from exc
+        if term in builtin:
+            skipped.append({"term": term, "reason": "已在内置词库"})
+            continue
+        if term in target:
+            skipped.append({"term": term, "reason": "已在自定义词库"})
+            continue
+        target.append(term)
+        added.append(term)
+    if added:
+        save_user_lexicon(path, data, base.categories)
+    return {
+        "path": str(path),
+        "category": category,
+        "regex": regex,
+        "added": added,
+        "skipped": skipped,
+    }
+
+
+def remove_user_terms(
+    path: str | Path,
+    terms: list[str] | tuple[str, ...],
+    category: str = "profanity",
+    *,
+    regex: bool = False,
+) -> dict[str, Any]:
+    path = Path(path).expanduser()
+    base = Lexicon.load()
+    if category not in base.categories:
+        raise ValueError(f"未知类别：{category}")
+    data = load_user_lexicon(path, base.categories)
+    section = "patterns" if regex else "terms"
+    target = data.setdefault(section, {}).setdefault(category, [])
+    builtin = base.raw.get("categories", {}).get(category, {}).get(section, [])
+    removed: list[str] = []
+    skipped: list[dict[str, str]] = []
+    for item in terms:
+        term = str(item).strip()
+        if not term:
+            continue
+        if term in builtin:
+            skipped.append({"term": term, "reason": "内置词条不能删除"})
+            continue
+        if term not in target:
+            skipped.append({"term": term, "reason": "不在自定义词库"})
+            continue
+        target.remove(term)
+        removed.append(term)
+    if removed:
+        if _has_custom_entries(data):
+            save_user_lexicon(path, data, base.categories)
+        else:
+            path.unlink(missing_ok=True)
+    return {
+        "path": str(path),
+        "category": category,
+        "regex": regex,
+        "removed": removed,
+        "skipped": skipped,
+    }
+
+
+def user_lexicon_summary(path: str | Path) -> dict[str, Any]:
+    path = Path(path).expanduser()
+    exists = path.exists()
+    data = load_user_lexicon(path) if exists else _empty_user_lexicon()
+    return {
+        "path": str(path),
+        "exists": exists,
+        "version": data.get("version", USER_LEXICON_VERSION),
+        "terms": data.get("terms", {}),
+        "patterns": data.get("patterns", {}),
+        "safe_patterns": data.get("safe_patterns", []),
+    }
+
+
+def _has_custom_entries(overlay: dict[str, Any]) -> bool:
+    return any(
+        bool(overlay.get(section, {}).get(key))
+        for section in ("terms", "patterns")
+        for key in overlay.get(section, {})
+    ) or bool(overlay.get("safe_patterns"))
+
+
+def effective_lexicon_payload(path: str | Path | None = None) -> dict[str, Any]:
+    """Return the built-in lexicon merged with the user overlay."""
+    base = Lexicon.load()
+    if path is None:
+        from .store import default_lexicon_path
+
+        path = default_lexicon_path()
+    path = Path(path).expanduser()
+    if not path.exists():
+        return {
+            "source": "default",
+            "version": base.version,
+            "lexicon": copy.deepcopy(base.raw),
+        }
+    overlay = load_user_lexicon(path, base.categories)
+    if not _has_custom_entries(overlay):
+        return {
+            "source": "default",
+            "version": base.version,
+            "lexicon": copy.deepcopy(base.raw),
+        }
+    merged = merge_user_lexicon(base.raw, overlay)
+    return {
+        "source": "custom",
+        "version": merged["version"],
+        "lexicon": copy.deepcopy(merged),
+    }
+
+
+def _overlay_from_effective(base: Lexicon, effective: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(effective, dict):
+        raise ValueError("lexicon 必须是 JSON 对象")
+    overlay = _empty_user_lexicon()
+    base_categories = base.raw.get("categories", {})
+
+    if "categories" in effective:
+        categories = effective["categories"]
+        if not isinstance(categories, dict):
+            raise ValueError("lexicon.categories 必须是对象")
+        for key, spec in categories.items():
+            if key not in base_categories:
+                raise ValueError(f"未知类别：{key}")
+            if not isinstance(spec, dict):
+                raise ValueError(f"categories.{key} 必须是对象")
+            for section in ("terms", "patterns"):
+                values = spec.get(section, [])
+                if values is None:
+                    values = []
+                if not isinstance(values, list):
+                    raise ValueError(f"categories.{key}.{section} 必须是数组")
+                builtin = base_categories[key].get(section, [])
+                for value in values:
+                    if not isinstance(value, str) or not value.strip():
+                        raise ValueError(f"categories.{key}.{section} 里有空词条")
+                    if value not in builtin:
+                        overlay[section].setdefault(key, []).append(value)
+        safe = effective.get("safe_patterns", [])
+        if safe is None:
+            safe = []
+        if not isinstance(safe, list):
+            raise ValueError("lexicon.safe_patterns 必须是数组")
+        builtin_safe = base.raw.get("safe_patterns", [])
+        overlay["safe_patterns"] = [
+            value
+            for value in safe
+            if isinstance(value, str) and value.strip() and value not in builtin_safe
+        ]
+    else:
+        overlay["terms"] = effective.get("terms", {})
+        overlay["patterns"] = effective.get("patterns", {})
+        overlay["safe_patterns"] = effective.get("safe_patterns", [])
+    _validate_user_lexicon(overlay, base.categories)
+    return overlay
+
+
+def save_effective_lexicon(path: str | Path, effective: dict[str, Any]) -> dict[str, Any]:
+    """Store only the user delta from a full effective lexicon payload."""
+    path = Path(path).expanduser()
+    base = Lexicon.load()
+    overlay = _overlay_from_effective(base, effective)
+    if _has_custom_entries(overlay):
+        save_user_lexicon(path, overlay, base.categories)
+    else:
+        path.unlink(missing_ok=True)
+    return effective_lexicon_payload(path)
+
+
+def reset_user_lexicon(path: str | Path | None = None) -> dict[str, Any]:
+    if path is None:
+        from .store import default_lexicon_path
+
+        path = default_lexicon_path()
+    Path(path).expanduser().unlink(missing_ok=True)
+    return effective_lexicon_payload(path)
+
+
 class Lexicon:
     def __init__(self, data: dict[str, Any]):
         self.version = str(data.get("version", "unknown"))
@@ -111,6 +425,24 @@ class Lexicon:
             path = Path(__file__).resolve().parent / "data" / "lexicon_zh.json"
         with Path(path).open("r", encoding="utf-8") as handle:
             return cls(json.load(handle))
+
+    @classmethod
+    def load_default(cls, user_path: str | Path | None = None) -> "Lexicon":
+        """Load the built-in lexicon plus the user's local overlay, if any."""
+        base = cls.load()
+        if user_path is None:
+            from .store import default_lexicon_path
+
+            user_path = default_lexicon_path()
+        path = Path(user_path).expanduser()
+        if not path.exists():
+            return base
+        try:
+            overlay = load_user_lexicon(path, base.categories)
+            return cls(merge_user_lexicon(base.raw, overlay))
+        except (OSError, ValueError, json.JSONDecodeError, re.error) as exc:
+            print(f"[warn] 用户词库读取失败，已忽略：{path} · {exc}", file=sys.stderr)
+            return base
 
     @property
     def labels(self) -> dict[str, str]:

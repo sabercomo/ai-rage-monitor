@@ -133,7 +133,7 @@ def ingest_turn(
     source_id = session or f"adhoc-{digest}"
     conversation_id = f"magpie:{source_id}"
 
-    lex = Lexicon.load(lexicon_path)
+    lex = Lexicon.load_default() if lexicon_path is None else Lexicon.load(lexicon_path)
     conn = store.connect(db_path)
     try:
         rows = conn.execute(
@@ -240,7 +240,7 @@ def scan(
     lexicon_path: str | Path | None = None,
 ) -> dict:
     paths = paths or {}
-    lex = Lexicon.load(lexicon_path)
+    lex = Lexicon.load_default() if lexicon_path is None else Lexicon.load(lexicon_path)
     conn = store.connect(db_path)
     if reset:
         store.reset_database(conn)
