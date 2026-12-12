@@ -24,6 +24,8 @@ magpie plugin add "/Users/mercury/AI Rage Monitor/magpie-plugin"
 
 `page/index.html` 只读 `page/data.js` 快照（插件每 15 秒写一次），不联网、不发请求。显示：本周破防指数、今天/最近一小时、前三模型、最近案发、来源和扫描时间。
 
+`page/data.js` 是运行时生成的私密快照，已加入仓库的 `.gitignore`，不会提交。全新安装时文件可能不存在，插件加载后会写入。
+
 ## 工具
 
 | 工具 | 作用 |
@@ -39,6 +41,8 @@ magpie plugin add "/Users/mercury/AI Rage Monitor/magpie-plugin"
 ## 实时 hooks
 
 `package.json` 的 `magpie.hooks` 指向 `hooks.mjs`。Magpie 的 **async gateway hooks** 在 Bun 里运行、可以 `fetch`，所以每一轮完成后把「最后一条用户消息 + 最终回复」POST 到本机 `/api/ingest`；同步的 gateway middleware（moejs）没有 `fetch`，因此没有走那条路。
+
+Magpie 要求 hooks 必须导出 `onRequest`，所以文件里保留一个直通实现，真正写入在 `onResponse`。只处理「请求最后一条就是人类 user 文本」的轮次；tool_result、`<severity>`、`<tools-used-before-summary>`、`<thinking>`、文件更新回执等都会被跳过。
 
 隐私：
 

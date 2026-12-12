@@ -1,6 +1,8 @@
 # HANDOFF · AI Rage Monitor
 
-**日期：2026-12-12** · **状态：P0 完成；MCP、Claude Code / Codex 接入、macOS 壳、Magpie 插件 / hooks / 本地相似搜索已完成；Windows Tauri 壳已写但未在 Windows 编译。**
+**日期：2026-12-12** · **状态：P0 完成；MCP、Claude Code / Codex 接入、macOS 壳、Magpie 插件 / hooks / 本地相似搜索已完成并装进本机 Magpie；Windows Tauri 壳已写但未在 Windows 编译。**
+
+**私有仓库：** https://github.com/sabercomo/ai-rage-monitor （private，main 已推送）
 
 新会话先读这份，再读 [方案.md](方案.md) 和 [形态方案.md](形态方案.md)。
 
@@ -47,7 +49,8 @@ integrations/codex/            # Codex skill
 integrations/README.md
 apps/macos/                    # Swift 菜单栏 App（已 swift build）
 apps/windows/                  # Tauri 2 托盘 App（未编译验证）
-magpie-plugin/                 # Magpie 插件：page、tools、hooks、测试
+magpie-plugin/                 # Magpie 插件：page、tools、hooks、10 个 Node 测试
+                               # page/data.js 是运行时快照，已 gitignore，不入库
 ```
 
 运行方式（未安装也可）：
@@ -67,25 +70,26 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 ## 3. 最后一次真实扫描（2026-12-12）
 
-**427 会话 / 3,157 用户消息 / 171 次破防（5.4/100），扫描 8–9 秒。**
+**430 会话 / 3,162 用户消息 / 171 次破防（5.4/100），扫描 8–9 秒。**
+（默认库 `~/Library/Application Support/AIRageMonitor/rage.sqlite`；`.data` 开发库上一次为 427 / 3,157 / 171，差异来自期间新增的 Codex 会话。）
 
 | 来源 | 会话 | 用户消息 | 事件 |
 |---|---:|---:|---:|
-| Claude Code | 298 | 1,929 | 86 |
-| Codex | 36 | 698 | 70 |
+| Claude Code | 299 | 1,930 | 86 |
+| Codex | 38 | 702 | 70 |
 | Claude.ai | 93 | 530 | 15 |
 
-本周（2026-12-07）：10.6/100，指数 97/100（历史百分位），基线 3.5/100，31 个样本周。
+本周（2026-12-07）：10.5/100，指数 97/100（历史百分位），基线 3.5/100，31 个样本周。
 
 模型榜（必须和 n、95% 区间一起看）：
 
 | # | 模型 | n | 每百条 | 95% 区间 | 触发 |
 |---|---|---:|---:|---|---|
-| 01 | gpt-6.2-sol | 645 | 10.4 | 8.3–13.0 | 标点 / 音量 |
+| 01 | gpt-6.2-sol | 649 | 10.3 | 8.2–12.9 | 标点 / 音量 |
 | 02 | deepseek-v4.1-flash-sg | 62 | 9.7 | 4.5–19.5 | 标点 / 音量 |
 | 03 | claude-opus-5-5 | 981 | 4.9 | 3.7–6.4 | 返工指令 |
 | 04 | claude-sonnet-5-5 | 66 | 4.5 | 1.6–12.5 | 无语 / 失望 |
-| 05 | deepseek-v4.1-flash | 269 | 4.5 | 2.6–7.6 | 质疑 / 反问 |
+| 05 | deepseek-v4.1-flash | 270 | 4.4 | 2.6–7.6 | 质疑 / 反问 |
 | 06 | claude-opus-4-6 | 50 | 4.0 | 1.1–13.5 | 质疑 / 反问 |
 
 - 气从哪儿来：标点 34.4%、质疑 29.3%、返工 22.6%、脏话 9.6%、无语 3.0%、重复 1.1%。
@@ -157,35 +161,40 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 - 代码覆盖：托盘徽标 + tooltip、400×640 面板、pinned `always_on_top`、报告窗口、Windows 11 托盘折叠引导、`rage.exe` sidecar 查找、`python -m rage` 回退。
 - **未在 Windows 编译/实机验证**（本机没有 Rust/Tauri）。首次在 Windows 上可能需要按 Tauri 2 最新 API 修小问题。
 
-### 5.6 Magpie
+### 5.6 Magpie（已装进本机 Magpie）
 
-- [magpie-plugin](magpie-plugin)：`magpie plugin add ./magpie-plugin`。
-- 侧栏「破防档案」只读 `page/data.js` 快照；插件每 15 秒写一次；页面不联网。
-- 工具：`rage_status`、`rage_search`、`rage_case`、`rage_compare`、`rage_scan`。
-- 实时：`magpie.hooks` → `hooks.mjs`。Magpie 的同步 gateway middleware 没有 `fetch`，所以实时路径用 async hooks（Bun，可 fetch）；每轮完成 POST `/api/ingest`。只收 `local` / `magpie-key`，默认跳过 subagent，5 分钟去重。
+- 安装路径：`/Users/mercury/AI Rage Monitor/magpie-plugin`，`magpie plugin list` 显示 **on**。
+- 工具名为 `magpie-plugin_rage_case / rage_compare / rage_scan / rage_search / rage_status`；页面「破防档案」已加载。
+- 侧栏「破防档案」只读 `page/data.js` 快照；插件每 15 秒写一次；页面不联网。**`page/data.js` 是运行时私密快照，已 gitignore，不入库。**
+- 实时：`magpie.hooks` → `hooks.mjs`。Magpie 的同步 gateway middleware 没有 `fetch`，所以实时路径用 async hooks（Bun，可 fetch）。
+  - Magpie 要求 hooks 必须导出 `onRequest`，所以文件里有一个直通 `onRequest`；真正的写入在 `onResponse`。
+  - 只认「请求最后一条就是人类 user 文本」的一轮；tool_result、`<severity>`、`<tools-used-before-summary>`、`<transcript>`、`Thinking`、文件更新回执等一律跳过。
+  - 只收 `origin` 为 `local` / `magpie-key`，默认跳过 subagent，5 分钟去重。
+  - 已用本机 Magpie 网关发一条 16-token 的 `auto/deepseek-v4.1-flash` 请求，确认 hooks 把 user「只回复 OK 两个字母」+ assistant「OK」写成一条 `magpie` 会话；验证后删除了该测试行。
 - 语义搜索：`rage_search semantic=true` 默认本地 bigram；设置 `RAGE_EMBED_URL` / `RAGE_EMBED_MODEL` 后 `rage index` 建向量，自动改走向量。已用本地 stub embedding 端点验证索引与检索。
-- 测试：`cd magpie-plugin && npm test`（6 个 Node 测试）。
+- 测试：`cd magpie-plugin && npm test`（10 个 Node 测试，含 tool_result / harness 过滤和 `turnFrom`）。
 
 ---
 
 ## 6. 验证状态
 
 - Python：51 tests OK；四解析器 fixture；评分回归；MCP；ingest 会话上下文/去重；bigram 与 embedding 检索。
-- Node/Magpie：6 tests OK；语法检查通过。
+- Node/Magpie：10 tests OK；语法检查通过。
 - 页面：Chrome headless 截图验证 400px compact、1280px report、380px Magpie page。截图中包含真实对话片段，只作本地验证，不要提交到仓库。
 - macOS：build + 启动 + daemon 请求验证；未做原生 UI 截图。
 - Windows：未编译。
-- 真实扫描：8–9 秒；`.data/rage.sqlite` 已是最新（427 / 3,157 / 171）。
+- Magpie：路径插件已装并 on；5 个工具、页面、async hook 均加载；页快照写真实数据；真实网关请求的 user+assistant 已成功 ingest；tool_result / harness 过滤后不再污染。
+- 真实扫描：8–9 秒；默认库 430 / 3,162 / 171（`.data` 开发库 427 / 3,157 / 171）。
 
 **未验证/待办**：
 
 1. Windows 实机 `cargo tauri build`，修 API/配置兼容。
-2. 在真实 Magpie 中安装插件，确认 `magpie.hooks` 的事件上下文、页面沙箱和 options。
-3. macOS 原生交互（popover 位置、NSPanel 跨 Space、登录启动、状态栏图标在深浅色菜单栏的可见性）。
-4. 完整报告和整活版 dashboard 的真实数据视觉打磨；当前 `/report` 是简洁版。
-5. `rage label` 校准模式；把 top case 里的私人吐槽与对 AI 的不满分开。
-6. 打包：macOS 签名/公证/Homebrew；Windows Authenticode + NSIS/MSI + WebView2；Python sidecar。
-7. 语义索引接真实的本地 embedding（Ollama / Magpie `/v1/embeddings`），不要用云端。
+2. macOS 原生交互（popover 位置、NSPanel 跨 Space、登录启动、状态栏图标在深浅色菜单栏的可见性）。
+3. 完整报告和整活版 dashboard 的真实数据视觉打磨；当前 `/report` 是简洁版。
+4. `rage label` 校准模式；把 top case 里的私人吐槽与对 AI 的不满分开。
+5. 打包：macOS 签名/公证/Homebrew；Windows Authenticode + NSIS/MSI + WebView2；Python sidecar。
+6. 语义索引接真实的本地 embedding（Ollama / Magpie `/v1/embeddings`），不要用云端。
+7. Magpie 页面在真实侧栏里的视觉回归；沙箱只读快照已确认，但未截图。
 
 ---
 

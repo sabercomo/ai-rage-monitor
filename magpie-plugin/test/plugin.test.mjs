@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { snapshotFrom } from "../daemon.mjs";
-import { assistantTextFrom, contentText, userTextFrom } from "../hooks.mjs";
+import { assistantTextFrom, contentText, turnFrom, userTextFrom } from "../hooks.mjs";
 
 test("chat request last user message", () => {
   const body = {
@@ -38,6 +38,77 @@ test("responses and gemini request shapes", () => {
   assert.equal(userTextFrom({ input: "纯文本输入" }), "纯文本输入");
 });
 
+test("tool continuations are not human turns", () => {
+  assert.equal(
+    userTextFrom({
+      messages: [
+        { role: "user", content: "改导出按钮" },
+        { role: "assistant", content: [{ type: "tool_use", id: "t", name: "read", input: {} }] },
+        { role: "user", content: [{ type: "tool_result", tool_use_id: "t", content: "file contents" }] },
+      ],
+    }),
+    "",
+  );
+  assert.equal(
+    userTextFrom({
+      messages: [
+        { role: "user", content: "改导出按钮" },
+        { role: "tool", content: "file contents" },
+      ],
+    }),
+    "",
+  );
+  assert.equal(
+    userTextFrom({
+      input: [
+        { type: "message", role: "user", content: "改导出按钮" },
+        { type: "function_call_output", call_id: "t", output: "file contents" },
+      ],
+    }),
+    "",
+  );
+});
+
+test("harness notices are not human turns", () => {
+  assert.equal(userTextFrom({ messages: [{ role: "user", content: "<severity>8</severity>" }] }), "");
+  assert.equal(
+    userTextFrom({
+      messages: [
+        {
+          role: "user",
+          content:
+            "<tools-used-before-summary>x</tools-used-before-summary> <transcript>{\"user\":\"Background\"}</transcript>",
+        },
+      ],
+    }),
+    "",
+  );
+  assert.equal(
+    userTextFrom({
+      messages: [{ role: "user", content: "The file /tmp/a has been updated successfully" }],
+    }),
+    "",
+  );
+  assert.equal(
+    userTextFrom({ messages: [{ role: "user", content: "<system-reminder>rules</system-reminder> 帮我修导出按钮" }] }),
+    "帮我修导出按钮",
+  );
+});
+
+test("assistant internal blocks are not replies", () => {
+  assert.equal(assistantTextFrom({ content: [{ type: "thinking", thinking: "hmm" }] }), "");
+  assert.equal(assistantTextFrom({ content: "<severity>15</severity>" }), "");
+  assert.equal(
+    assistantTextFrom({
+      content: [
+        { type: "thinking", thinking: "hmm" },
+        { type: "text", text: "已经改好。" },
+      ],
+    }),
+    "已经改好。",
+  );
+});
+
 test("assistant reply shapes", () => {
   assert.equal(
     assistantTextFrom({ content: [{ type: "text", text: "我改。" }] }),
@@ -62,6 +133,38 @@ test("contentText keeps text parts only", () => {
   assert.equal(contentText([{ type: "text", text: "a" }, { type: "image" }, "b"]), "a\nb");
   assert.equal(contentText("x"), "x");
   assert.equal(contentText(null), "");
+});
+
+test("turnFrom accepts a clean local turn and rejects continuations", () => {
+  const clean = {
+    success: true,
+    origin: "local",
+    kind: "",
+    model: "gpt-test",
+    agent: "claude",
+    protocol: "chat",
+    session: "s1",
+    request: { messages: [{ role: "user", content: "你又搞错了" }] },
+  };
+  const payload = turnFrom({ choices: [{ message: { content: "抱歉，我重来。" } }] }, clean);
+  assert.equal(payload.user_text, "你又搞错了");
+  assert.equal(payload.assistant_text, "抱歉，我重来。");
+  assert.equal(payload.model, "gpt-test");
+
+  const continuation = {
+    ...clean,
+    request: {
+      messages: [
+        { role: "user", content: "你又搞错了" },
+        { role: "user", content: [{ type: "tool_result", content: "file" }] },
+      ],
+    },
+  };
+  assert.equal(turnFrom({ choices: [{ message: { content: "我改。" } }] }, continuation), null);
+  assert.equal(
+    turnFrom({ choices: [{ message: { content: "我改。" } }] }, { ...clean, origin: "remote" }),
+    null,
+  );
 });
 
 test("snapshot keeps the sidebar fields and hides full text", () => {

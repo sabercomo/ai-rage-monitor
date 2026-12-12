@@ -16,3 +16,7 @@ artifacts/
 
 # per-machine Claude Code preview config
 .claude/
+magpie-plugin/page/data.js
+
+# editable install metadata
+*.egg-info/

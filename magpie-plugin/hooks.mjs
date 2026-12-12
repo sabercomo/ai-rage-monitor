@@ -8,66 +8,114 @@ import { api } from "./daemon.mjs";
 const seen = new Map();
 const DEDUPE_MS = 5 * 60_000;
 
+// Magpie requires an onRequest export for a hooks module. We never rewrite the
+// request; returning undefined keeps the agent's bytes exactly as sent.
+export function onRequest(_body, _ctx) {
+  return undefined;
+}
+
+const HARNESS_TAG = /<(system-reminder|command-name|command-message|command-args|local-command-[a-z]+|user-prompt-submit-hook|task-notification|environment_context|app-context|multi_agent_[a-z]+|codex_apps_[a-z_]+|command_sessions|tools-used-before-summary|transcript|severity|thinking)\b[^>]*>[\s\S]*?<\/\1>/gi;
+const INTERNAL_PREFIX = /^<(severity|thinking|tools-used-before-summary|transcript)\b/i;
+const TOOL_RESULT = /^The file .+ has been (updated|created|written)/i;
+
+function cleanText(value) {
+  const text = String(value || "")
+    .replace(HARNESS_TAG, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!text || INTERNAL_PREFIX.test(text) || TOOL_RESULT.test(text)) return "";
+  if (text.startsWith("{") || text.startsWith("[")) return "";
+  return text;
+}
+
+function partText(part, allowed) {
+  if (typeof part === "string") return part;
+  if (!part || typeof part !== "object") return "";
+  if (part.type && !allowed.includes(part.type)) return "";
+  return String(part.text || "");
+}
+
 export function contentText(content) {
   if (typeof content === "string") return content;
-  if (!Array.isArray(content)) {
-    if (content && typeof content === "object") return String(content.text || content.content || "");
-    return "";
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => partText(part, ["text", "input_text", "output_text"]))
+      .filter(Boolean)
+      .join("\n");
   }
-  return content
-    .map((part) => {
-      if (typeof part === "string") return part;
-      if (!part || typeof part !== "object") return "";
-      return String(part.text || part.content || "");
-    })
-    .filter(Boolean)
-    .join("\n");
+  if (content && typeof content === "object") return String(content.text || "");
+  return "";
+}
+
+function humanMessageText(message) {
+  if (!message || message.type === "function_call_output") return "";
+  if (message.role !== "user") return "";
+  const content = message.content ?? message.parts;
+  if (Array.isArray(content)) {
+    if (
+      content.some((part) =>
+        ["tool_result", "function_call_output", "function_response", "tool_use", "function_call"].includes(part?.type),
+      )
+    ) {
+      return "";
+    }
+  }
+  return cleanText(contentText(content));
 }
 
 export function userTextFrom(body) {
   if (!body || typeof body !== "object") return "";
-  if (Array.isArray(body.messages)) {
-    for (let index = body.messages.length - 1; index >= 0; index--) {
-      const message = body.messages[index];
-      if (message?.role === "user") return contentText(message.content).trim();
-    }
+  // Only the request's last message can be a new human turn. Tool results and
+  // harness notices come after it, and replaying an earlier human message on
+  // every tool round would record the same turn many times.
+  if (typeof body.input === "string") return cleanText(body.input);
+  if (Array.isArray(body.messages) && body.messages.length) {
+    return humanMessageText(body.messages[body.messages.length - 1]);
   }
-  if (typeof body.input === "string") return body.input.trim();
-  if (Array.isArray(body.input)) {
-    for (let index = body.input.length - 1; index >= 0; index--) {
-      const item = body.input[index];
-      if (item?.role === "user") return contentText(item.content).trim();
-    }
+  if (Array.isArray(body.input) && body.input.length) {
+    const last = body.input[body.input.length - 1];
+    if (last?.type && last.type !== "message") return "";
+    return humanMessageText(last);
   }
-  if (Array.isArray(body.contents)) {
-    for (let index = body.contents.length - 1; index >= 0; index--) {
-      const item = body.contents[index];
-      if (item?.role === "user") return contentText(item.parts || item.content).trim();
+  if (Array.isArray(body.contents) && body.contents.length) {
+    const last = body.contents[body.contents.length - 1];
+    if (last?.role !== "user") return "";
+    const parts = last.parts || last.content;
+    if (Array.isArray(parts) && parts.some((part) => part?.functionResponse || part?.function_call)) {
+      return "";
     }
+    return cleanText(contentText(parts));
   }
   return "";
 }
 
 export function assistantTextFrom(reply) {
   if (!reply) return "";
-  if (typeof reply === "string") return reply.trim();
-  if (reply.content) return contentText(reply.content).trim();
-  if (Array.isArray(reply.choices)) {
-    const choice = reply.choices[0] || {};
-    return (contentText(choice.message?.content) || String(choice.text || "")).trim();
-  }
-  if (typeof reply.output_text === "string") return reply.output_text.trim();
-  if (Array.isArray(reply.output)) {
-    return reply.output
-      .map((item) => contentText(item?.content))
+  let text = "";
+  if (typeof reply === "string") text = reply;
+  else if (Array.isArray(reply.content)) {
+    text = reply.content
+      .map((part) => partText(part, ["text", "output_text"]))
       .filter(Boolean)
-      .join("\n")
-      .trim();
+      .join("\n");
+  } else if (Array.isArray(reply.choices)) {
+    const choice = reply.choices[0] || {};
+    text = contentText(choice.message?.content) || String(choice.text || "");
+  } else if (typeof reply.output_text === "string") {
+    text = reply.output_text;
+  } else if (Array.isArray(reply.output)) {
+    text = reply.output
+      .map((item) =>
+        Array.isArray(item?.content)
+          ? item.content.map((part) => partText(part, ["text", "output_text"])).filter(Boolean).join("\n")
+          : "",
+      )
+      .filter(Boolean)
+      .join("\n");
+  } else if (Array.isArray(reply.candidates)) {
+    text = contentText(reply.candidates[0]?.content?.parts);
   }
-  if (Array.isArray(reply.candidates)) {
-    return contentText(reply.candidates[0]?.content?.parts).trim();
-  }
-  return "";
+  return cleanText(text);
 }
 
 function hash(text) {
@@ -79,15 +127,31 @@ function hash(text) {
   return value.toString(16);
 }
 
-export async function onResponse(reply, ctx) {
-  if (!ctx?.success) return;
-  if (!["local", "magpie-key"].includes(ctx.origin)) return;
-  if (ctx.kind === "subagent" && ctx.options?.includeSubagents !== true) return;
+export function turnFrom(reply, ctx) {
+  if (!ctx?.success) return null;
+  if (!["local", "magpie-key"].includes(ctx.origin)) return null;
+  if (ctx.kind === "subagent" && ctx.options?.includeSubagents !== true) return null;
   const user = userTextFrom(ctx.request);
   const assistant = assistantTextFrom(reply);
-  if (!user || !assistant) return;
+  if (!user || !assistant) return null;
+  return {
+    source: "magpie",
+    user_text: user.slice(0, 20000),
+    assistant_text: assistant.slice(0, 60000),
+    model: ctx.model || null,
+    agent: ctx.agent || null,
+    protocol: ctx.protocol || null,
+    session: typeof ctx.session === "string" ? ctx.session : null,
+    kind: ctx.kind || null,
+    ts: new Date().toISOString(),
+  };
+}
 
-  const key = hash(`${ctx.session || ""}|${user}|${assistant}`);
+export async function onResponse(reply, ctx) {
+  const payload = turnFrom(reply, ctx);
+  if (!payload) return;
+
+  const key = hash(`${payload.session || ""}|${payload.user_text}|${payload.assistant_text}`);
   const now = Date.now();
   if (seen.has(key) && now - seen.get(key) < DEDUPE_MS) return;
   seen.set(key, now);
@@ -99,17 +163,7 @@ export async function onResponse(reply, ctx) {
     await api("/api/ingest", {
       method: "POST",
       timeout: 5000,
-      body: {
-        source: "magpie",
-        user_text: user.slice(0, 20000),
-        assistant_text: assistant.slice(0, 60000),
-        model: ctx.model || null,
-        agent: ctx.agent || null,
-        protocol: ctx.protocol || null,
-        session: typeof ctx.session === "string" ? ctx.session : null,
-        kind: ctx.kind || null,
-        ts: new Date().toISOString(),
-      },
+      body: payload,
     });
   } catch (error) {
     console.error("[rage-monitor hooks]", String(error?.message || error));
