@@ -588,7 +588,10 @@
     try {
       await request("/api/prefs", { method: "POST", body: serverPatch });
       window.webkit?.messageHandlers?.rage?.postMessage({ action: "prefsChanged" });
-    } catch (_) { /* local cache still saved */ }
+      await window.__TAURI__?.event.emit("rage-action", { action: "prefsChanged" });
+    } catch (error) {
+      console.error("无法同步统计偏好", error);
+    }
   }
 
   async function loadReport(extra = {}) {

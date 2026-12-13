@@ -52,7 +52,7 @@ rage serve --open
 
 ### 了解更多
 
-核心用 **Python 标准库 + SQLite**，不需要 API Key 或下载模型。桌面端复用同一份 Web 报告：macOS 用 Swift / AppKit，Windows 用 Rust / Tauri 2（待实机验证）。Linux 可直接使用命令行和浏览器。
+核心用 **Python 标准库 + SQLite**，不需要 API Key 或下载模型。桌面端复用同一份 Web 报告：macOS 用 Swift / AppKit，Windows 用 Rust / Tauri 2（已在 Windows 10 x64 实机验证）。Linux 可直接使用命令行和浏览器。
 
 [数据来源](docs/guide.md#数据来源) · [算法与边界](docs/method.md) · [常用命令](docs/guide.md#常用命令) · [技术架构](docs/guide.md#技术栈) · [桌面端、Docker 与插件](docs/guide.md#安装与接入) · [常见问题](docs/guide.md#常见问题)
 

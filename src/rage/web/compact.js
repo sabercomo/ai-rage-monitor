@@ -151,14 +151,13 @@
     return `${Math.round(hours / 24)} 天前`;
   }
 
-  let initialPrefsDone = false;
+  // The initial SSE event may arrive while the saved range is still loading.
+  const initialPrefs = R.loadServerPrefs();
   async function refresh() {
     const seq = ++fetchSeq;
     try {
-      if (!initialPrefsDone) {
-        initialPrefsDone = true;
-        await R.loadServerPrefs();
-      }
+      await initialPrefs;
+      if (seq !== fetchSeq) return;
       const [data, status] = await Promise.all([
         R.api("/api/summary", R.summaryQuery({ compact: 1, top_cases: 5 })),
         R.api("/api/status").catch(() => null),
@@ -193,7 +192,7 @@
   $("#quitApp").onclick = () => bridge("quit");
   $("#widgetCloseBtn").onclick = () => bridge(tauri && pinned ? "unpin" : "close");
 
-  if (pinned && mac) {
+  if (tauri || (pinned && mac)) {
     const bar = $("#widgetDragBar");
     let last;
     bar.onpointerdown = (event) => {
@@ -203,7 +202,7 @@
     };
     bar.onpointermove = (event) => {
       if (!last) return;
-      bridge("drag", { dx: event.screenX - last.screenX, dy: event.screenY - last.screenY });
+      bridge("drag", { pinned, dx: event.screenX - last.screenX, dy: event.screenY - last.screenY });
       last = event;
     };
     bar.onlostpointercapture = () => { last = null; };

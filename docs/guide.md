@@ -219,7 +219,7 @@ flowchart TD
 | 环境 | 怎么启动 | 当前边界 |
 | --- | --- | --- |
 | macOS 13+ | 安装核心后执行 `(cd apps/macos && ./build_app.sh)`，再运行 `open apps/macos/dist/RageMonitor.app` | [菜单栏应用](../apps/macos/README.md)已在 macOS 构建并启动。采用本地临时签名，未公证；应用包尚未内嵌 Python 核心 |
-| Windows 10/11 x64 | 准备 MSVC、Rust、Tauri CLI 2 和 WebView2，在 `apps/windows` 中执行 `cargo tauri build` | 已提供[源码与构建说明](../apps/windows/README.md)，尚未在 Windows 实机编译验证。仍需可用的 `rage.exe` 或 Python 环境 |
+| Windows 10/11 x64 | 准备 MSVC、Rust、Tauri CLI 2 和 WebView2，在 `apps/windows` 中执行 `cargo tauri build` | 已在 Windows 10 x64 编译运行。默认构建需另配 `rage.exe` 或 Python 环境，见[构建说明](../apps/windows/README.md) |
 | Linux | `rage serve --open`，或用 CLI | 没有单独的原生桌面壳 |
 | Docker | 参考 [Compose 部署说明](../deploy/docker/README.md) 配置 `.env` 和固定令牌，再启动 `rage` 服务 | 示例只读挂载 Claude Code、Codex 日志，用卷持久化数据库。已校验配置，镜像构建及容器实跑待验证 |
 

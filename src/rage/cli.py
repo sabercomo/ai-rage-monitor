@@ -604,6 +604,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Windows pipes can default to a legacy code page that loses conversation text.
+    if sys.platform == "win32" and sys.stdout is sys.__stdout__:
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = build_parser()
     args = parser.parse_args(argv)
     return int(args.func(args) or 0)

@@ -5,7 +5,6 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
@@ -15,17 +14,19 @@ use serde_json::Value;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Listener, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Listener, LogicalSize, Manager, PhysicalPosition, PhysicalSize, RunEvent,
+    WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-use tauri_plugin_positioner::{Position, WindowExt};
 use url::Url;
+
+const PANEL_SIZE: LogicalSize<f64> = LogicalSize::new(400.0, 640.0);
 
 #[derive(Default)]
 struct AppState {
     runtime: Mutex<Option<Runtime>>,
     daemon: Mutex<Option<Child>>,
-    pinned: AtomicBool,
 }
 
 #[derive(Clone, Deserialize)]
@@ -47,10 +48,8 @@ fn main() {
             MacosLauncher::LaunchAgent,
             Some(vec![]),
         ))
-        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             app.manage(AppState::default());
-            app.handle().plugin(tauri_plugin_positioner::init())?;
             build_tray(app.handle())?;
 
             let handle = app.handle().clone();
@@ -64,8 +63,21 @@ fn main() {
                 match action {
                     "pin" => show_pinned(&handle),
                     "unpin" => hide_pinned(&handle),
-                    "quit" if handle.state::<AppState>().pinned.load(Ordering::SeqCst) => {
+                    "quit" if visible_panel(&handle, "panel").is_some()
+                        || visible_panel(&handle, "pinned").is_some() => {
                         handle.exit(0);
+                    }
+                    "drag" => {
+                        let label = if payload["pinned"] == true { "pinned" } else { "panel" };
+                        if let (Some(window), Some(dx), Some(dy)) = (
+                            handle.get_webview_window(label),
+                            payload["dx"].as_f64(),
+                            payload["dy"].as_f64(),
+                        ) {
+                            if let Err(error) = drag_panel(&window, dx, dy) {
+                                eprintln!("panel drag error: {error}");
+                            }
+                        }
                     }
                     "close" => {
                         if let Some(window) = handle.get_webview_window("panel") {
@@ -103,11 +115,6 @@ fn main() {
                 }
             });
 
-            let guide = app.handle().clone();
-            thread::spawn(move || {
-                thread::sleep(Duration::from_millis(1500));
-                show_tray_guide(&guide);
-            });
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -141,7 +148,6 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
-            tauri_plugin_positioner::on_tray_event(tray.app_handle(), &event);
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
@@ -166,16 +172,34 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn toggle_panel(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("panel") {
-        if window.is_visible().unwrap_or(false) {
-            let _ = window.hide();
-            return;
+    if let Some(window) = visible_panel(app, "panel") {
+        if let Err(error) = window.hide() {
+            eprintln!("panel hide error: {error}");
         }
+        return;
     }
     show_panel(app);
 }
 
+fn visible_panel(app: &AppHandle, label: &str) -> Option<WebviewWindow> {
+    let window = app.get_webview_window(label)?;
+    match window.is_visible() {
+        Ok(true) => Some(window),
+        Ok(false) => None,
+        Err(error) => {
+            eprintln!("{label} window visibility error: {error}");
+            None
+        }
+    }
+}
+
 fn show_panel(app: &AppHandle) {
+    if let Some(pinned) = visible_panel(app, "pinned") {
+        if let Err(error) = pinned.set_focus() {
+            eprintln!("pinned window focus error: {error}");
+        }
+        return;
+    }
     let Some(runtime) = app.state::<AppState>().runtime.lock().unwrap().clone() else {
         return;
     };
@@ -184,15 +208,13 @@ fn show_panel(app: &AppHandle) {
         runtime.port, runtime.token
     );
     if let Some(window) = app.get_webview_window("panel") {
-        let _ = window.show();
-        let _ = window.set_focus();
-        let _ = window.as_ref().window().move_window(Position::TrayCenter);
+        show_tray_window(&window);
         return;
     }
     let parsed = Url::parse(&url).expect("local url");
     match WebviewWindowBuilder::new(app, "panel", WebviewUrl::External(parsed))
         .title("AI Rage Monitor")
-        .inner_size(400.0, 640.0)
+        .inner_size(PANEL_SIZE.width, PANEL_SIZE.height)
         .resizable(false)
         .decorations(false)
         .transparent(true)
@@ -204,15 +226,12 @@ fn show_panel(app: &AppHandle) {
             let hide_window = window.clone();
             window.on_window_event(move |event| {
                 if let tauri::WindowEvent::Focused(false) = event {
-                    let state = hide_window.app_handle().state::<AppState>();
-                    if !state.pinned.load(Ordering::SeqCst) {
-                        let _ = hide_window.hide();
+                    if let Err(error) = hide_window.hide() {
+                        eprintln!("panel hide error: {error}");
                     }
                 }
             });
-            let _ = window.show();
-            let _ = window.set_focus();
-            let _ = window.as_ref().window().move_window(Position::TrayCenter);
+            show_tray_window(&window);
         }
         Err(error) => eprintln!("panel window error: {error}"),
     }
@@ -222,21 +241,25 @@ fn show_pinned(app: &AppHandle) {
     let Some(runtime) = app.state::<AppState>().runtime.lock().unwrap().clone() else {
         return;
     };
-    let url = format!(
-        "http://127.0.0.1:{}/compact?token={}&style=fun&pinned=1",
-        runtime.port, runtime.token
-    );
-    app.state::<AppState>().pinned.store(true, Ordering::SeqCst);
+    let mut url = match compact_url(&runtime, app.get_webview_window("panel")) {
+        Ok(url) => url,
+        Err(error) => {
+            eprintln!("panel filter error: {error}");
+            return;
+        }
+    };
+    url.query_pairs_mut().append_pair("pinned", "1");
     if let Some(window) = app.get_webview_window("pinned") {
-        let _ = window.show();
-        let _ = window.set_focus();
-        let _ = window.as_ref().window().move_window(Position::TrayCenter);
+        if let Err(error) = window.navigate(url) {
+            eprintln!("pinned window navigation error: {error}");
+            return;
+        }
+        show_tray_window(&window);
         return;
     }
-    let parsed = Url::parse(&url).expect("local url");
-    match WebviewWindowBuilder::new(app, "pinned", WebviewUrl::External(parsed))
+    match WebviewWindowBuilder::new(app, "pinned", WebviewUrl::External(url))
         .title("AI Rage Monitor · 已置顶")
-        .inner_size(400.0, 640.0)
+        .inner_size(PANEL_SIZE.width, PANEL_SIZE.height)
         .resizable(false)
         .decorations(false)
         .always_on_top(true)
@@ -244,19 +267,105 @@ fn show_pinned(app: &AppHandle) {
         .visible(false)
         .build()
     {
-        Ok(window) => {
-            let _ = window.show();
-            let _ = window.set_focus();
-            let _ = window.as_ref().window().move_window(Position::TrayCenter);
-        }
+        Ok(window) => show_tray_window(&window),
         Err(error) => eprintln!("pinned window error: {error}"),
     }
 }
 
+fn compact_url(runtime: &Runtime, source: Option<WebviewWindow>) -> tauri::Result<Url> {
+    let mut target = Url::parse(&format!("http://127.0.0.1:{}/compact", runtime.port))
+        .expect("local url");
+    target.query_pairs_mut().append_pair("token", &runtime.token);
+    if let Some(window) = source {
+        let url = window.url()?;
+        target.query_pairs_mut().extend_pairs(url.query_pairs().filter(|(key, _)| {
+            matches!(key.as_ref(), "style" | "range" | "from" | "to" | "sources")
+        }));
+    }
+    Ok(target)
+}
+
+fn drag_panel(window: &WebviewWindow, dx: f64, dy: f64) -> tauri::Result<()> {
+    let scale = window.scale_factor()?;
+    let origin = window.outer_position()?;
+    window.set_position(PhysicalPosition::new(
+        origin.x + (dx * scale).round() as i32,
+        origin.y + (dy * scale).round() as i32,
+    ))
+}
+
+fn show_tray_window(window: &WebviewWindow) {
+    if let Err(error) = place_tray_window(window) {
+        eprintln!("tray window error: {error}");
+    }
+}
+
+fn place_tray_window(window: &WebviewWindow) -> tauri::Result<()> {
+    if window.label() == "pinned" {
+        if let Some(panel) = visible_panel(window.app_handle(), "panel") {
+            window.set_position(panel.outer_position()?)?;
+            window.set_size(panel.inner_size()?)?;
+            panel.hide()?;
+            window.show()?;
+            return window.set_focus();
+        }
+    }
+    // Windows reports the notification icon bounds in physical pixels.
+    let tray = window.app_handle().tray_by_id("main").expect("main tray icon");
+    let anchor = tray.rect()?.map(|rect| {
+        let position = rect.position.to_physical::<i32>(1.0);
+        let size = rect.size.to_physical::<i32>(1.0);
+        (position.x + size.width / 2, position.y)
+    });
+    let monitor = match anchor {
+        Some((x, y)) => window.monitor_from_point(f64::from(x), f64::from(y))?,
+        None => window.current_monitor()?,
+    };
+    if let Some(monitor) = monitor {
+        let area = monitor.work_area();
+        let scale = monitor.scale_factor();
+        let requested = PANEL_SIZE.to_physical::<u32>(scale);
+        let outer = window.outer_size()?;
+        let inner = window.inner_size()?;
+        // Undecorated Win10 windows can have invisible resize borders.
+        let border_width = outer.width - inner.width;
+        let border_height = outer.height - inner.height;
+        let gap = (8.0 * scale).round() as u32;
+        let size = PhysicalSize::new(
+            requested.width.min(area.size.width - border_width - 2 * gap),
+            requested.height.min(area.size.height - border_height - 2 * gap),
+        );
+        window.set_size(size)?;
+        let left = area.position.x + gap as i32;
+        let top = area.position.y + gap as i32;
+        let right = area.position.x + area.size.width as i32 - gap as i32;
+        let bottom = area.position.y + area.size.height as i32 - gap as i32;
+        let width = (size.width + border_width) as i32;
+        let height = (size.height + border_height) as i32;
+        let (x, y) = anchor.unwrap_or((right, bottom));
+        window.set_position(PhysicalPosition::new(
+            (x - width / 2).clamp(left, right - width),
+            (y - height).clamp(top, bottom - height),
+        ))?;
+    }
+    window.show()?;
+    window.set_focus()
+}
+
 fn hide_pinned(app: &AppHandle) {
-    app.state::<AppState>().pinned.store(false, Ordering::SeqCst);
-    if let Some(window) = app.get_webview_window("pinned") {
-        let _ = window.hide();
+    let Some(pinned) = visible_panel(app, "pinned") else {
+        return;
+    };
+    if let Err(error) = pinned.hide() {
+        eprintln!("pinned window hide error: {error}");
+        return;
+    }
+    if let Some(panel) = app.get_webview_window("panel") {
+        let runtime = app.state::<AppState>().runtime.lock().unwrap().clone()
+            .expect("panel has an active runtime");
+        if let Err(error) = compact_url(&runtime, Some(pinned)).and_then(|url| panel.navigate(url)) {
+            eprintln!("panel filter restore error: {error}");
+        }
     }
 }
 
@@ -494,21 +603,4 @@ fn tray_image(score: Option<i64>) -> Image<'static> {
         }
     }
     Image::new_owned(pixels, 32, 32)
-}
-
-fn show_tray_guide(app: &AppHandle) {
-    let Some(directory) = local_app_data().map(|path| path.join("AIRageMonitor")) else {
-        return;
-    };
-    let marker = directory.join("tray-guide-shown");
-    if marker.exists() {
-        return;
-    }
-    let _ = fs::create_dir_all(&directory);
-    let _ = fs::write(&marker, b"1");
-    app.dialog()
-        .message("Windows 11 默认把新托盘图标折叠在任务栏的 ∧ 里。\n请把 AI Rage Monitor 的黄豆图标拖出来，放到任务栏上常驻。")
-        .title("AI Rage Monitor")
-        .buttons(MessageDialogButtons::Ok)
-        .show(|_| {});
 }

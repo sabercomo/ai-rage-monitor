@@ -4,6 +4,7 @@ import json
 import os
 import sqlite3
 import sys
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -46,6 +47,8 @@ DEFAULT_PREFS: dict[str, object] = {
 }
 VALID_DEFAULT_RANGES = ("today", "7d", "30d", "90d", "all")
 VALID_MENUBAR_BADGES = ("7d", "today", "follow")
+# The tray and report use different request threads in the same daemon.
+_prefs_lock = threading.RLock()
 
 
 def default_prefs_path(db_path: str | Path | None = None) -> Path:
@@ -79,7 +82,8 @@ def _sanitize_prefs(raw: object, base: dict[str, object] | None = None) -> dict[
 def load_prefs(path: str | Path | None = None) -> dict[str, object]:
     target = Path(path).expanduser() if path is not None else default_prefs_path()
     try:
-        raw = json.loads(target.read_text(encoding="utf-8"))
+        with _prefs_lock:
+            raw = json.loads(target.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return dict(DEFAULT_PREFS)
     return _sanitize_prefs(raw)
@@ -102,15 +106,14 @@ def save_prefs(updates: dict[str, object], path: str | Path | None = None) -> di
         raise ValueError("角标口径仅支持 7d / today / follow。")
 
     target = Path(path).expanduser() if path is not None else default_prefs_path()
-    merged = _sanitize_prefs(updates, base=load_prefs(target))
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temp = target.with_suffix(".tmp")
-    temp.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
-    try:
-        os.chmod(temp, 0o600)
-    except OSError:
-        pass
-    os.replace(temp, target)
+    with _prefs_lock:
+        merged = _sanitize_prefs(updates, base=load_prefs(target))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temp = target.with_suffix(".tmp")
+        temp.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+        if os.name == "posix":
+            os.chmod(temp, 0o600)
+        os.replace(temp, target)
     return merged
 
 

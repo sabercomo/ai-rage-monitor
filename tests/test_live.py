@@ -139,7 +139,7 @@ class LiveIngestTests(unittest.TestCase):
 
     def test_limited_reset_does_not_prune_unvisited_conversations(self):
         export = self.db.parent / "input.json"
-        sample = json.loads((Path(__file__).parent / "fixtures/claude_ai.json").read_text())[0]
+        sample = json.loads((Path(__file__).parent / "fixtures/claude_ai.json").read_text(encoding="utf-8"))[0]
         export.write_text(json.dumps([sample, {**sample, "uuid": "other"}]), encoding="utf-8")
         paths = {"claude_ai": export}
         pipeline.scan(self.db, sources=paths, paths=paths)

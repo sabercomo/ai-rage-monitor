@@ -810,6 +810,7 @@
       sections.forEach((section) => {
         if (section.offsetTop <= marker) current = section;
       });
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) current = sections.at(-1);
       if (current) {
         navLinks.forEach((link) => link.classList.toggle("active", link.getAttribute("href") === `#${current.id}`));
       }
@@ -818,6 +819,7 @@
     setActive();
     window.addEventListener("resize", () => {
       if (data) renderTrend();
+      setActive();
     });
   }
 

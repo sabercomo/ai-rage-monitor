@@ -385,9 +385,13 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/score":
             if not self._authorized():
-                # Do not interpret the unread test sentence as the next request.
                 self.close_connection = True
                 self._error(401, "unauthorized")
+                # WinSock can reset the connection before the 401 arrives if the
+                # request body is left unread. Discard one small score request.
+                length = self.headers.get("Content-Length", "0")
+                if length.isdecimal() and len(length) <= 4:
+                    self.rfile.read(int(length))
                 return
             # The test bench never ingests text or opens the report database.
             text = self._read_json().get("text")
@@ -520,7 +524,12 @@ class Handler(BaseHTTPRequestHandler):
         if not str(target).startswith(str(WEB_DIR.resolve())) or not target.exists():
             self._error(404, "not found")
             return
-        self._send(target.read_bytes(), content_type)
+        body = target.read_bytes()
+        # Windows 10's Segoe UI Emoji lacks the peeking and saluting faces.
+        if sys.platform == "win32" and sys.getwindowsversion().build < 22000:
+            if filename in {"report.html", "compact.html", "report.js", "report-common.js"}:
+                body = body.replace("🫣".encode(), "🙈".encode()).replace("🫡".encode(), "🙋".encode())
+        self._send(body, content_type)
 
     def _serve_api(self, path: str) -> None:
         params = self._query()

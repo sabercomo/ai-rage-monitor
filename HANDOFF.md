@@ -1,6 +1,6 @@
 # HANDOFF · AI Rage Monitor
 
-**日期：2026-12-13** · **状态：P0 完成；两套真实数据报告页（整活版 / 简洁版）已完成；MCP、Claude Code / Codex / Antigravity 接入、macOS 壳、Magpie 插件 / hooks / 本地相似搜索已完成并装进本机 Magpie；Windows Tauri 壳已写但未在 Windows 编译。**
+**日期：2026-12-13** · **状态：P0 完成；两套真实数据报告页（整活版 / 简洁版）已完成；MCP、Claude Code / Codex / Antigravity 接入、macOS 壳、Magpie 插件 / hooks / 本地相似搜索已完成并装进本机 Magpie；Windows 10 x64 实机编译、托盘面板和内置核心已验证。**
 
 **私有仓库：** https://github.com/sabercomo/ai-rage-monitor （private，main 已推送）
 
@@ -32,7 +32,7 @@
   - 桌面壳的「界面风格」菜单切换；网页在报告页右上角「设置」弹窗切换，也可用 `/report?style=fun`（默认）或 `/report?style=simple`；两套共用同一份数据与指标。
 - 桌面形态（用户已确认）：
   - **macOS：Swift/AppKit + WKWebView**；菜单栏 icon + popover，固定后用 `NSPanel`（所有 Space）。
-  - **Windows：Tauri 2 + WebView2**；右下角系统托盘，`tray-icon` + `positioner` 贴任务栏，固定后 Topmost（当前虚拟桌面）。
+  - **Windows：Tauri 2 + WebView2**；按托盘图标和显示器工作区定位，固定后 Topmost（当前虚拟桌面）。
 - 接入面：MCP server、Claude Code 插件、Codex skill、Magpie 插件（页面 + tools + hooks）。
 - 隐私：只在本机，SQLite + 127.0.0.1；无外网请求、无遥测。原始文本留在本机。
 - 真实数字优先于样稿文案；样稿数据全部虚构，dashboard 必须显示 SQLite 的真实值。
@@ -63,7 +63,7 @@ integrations/claude-code/      # Claude Code 插件：.mcp.json、/rage、skill
 integrations/codex/            # Codex skill
 integrations/README.md
 apps/macos/                    # Swift 菜单栏 App（已 swift build）
-apps/windows/                  # Tauri 2 托盘 App（未编译验证）
+apps/windows/                  # Tauri 2 托盘 App（Windows 10 x64 已实测）
 magpie-plugin/                 # Magpie 插件：page、tools、hooks、12 个 Node 测试
                                # page/data.js 是运行时快照，已 gitignore，不入库
 ```
@@ -190,9 +190,12 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 ### 5.5 Windows
 
-- [apps/windows](apps/windows)：Tauri 2 + WebView2，托盘、`positioner`、autostart、single-instance、dialog、remote capability。
-- 代码覆盖：托盘徽标 + tooltip、400×640 面板、pinned `always_on_top`、报告窗口、Windows 11 托盘折叠引导、`rage.exe` sidecar 查找、`python -m rage` 回退。
-- **未在 Windows 编译/实机验证**（本机没有 Rust/Tauri）。首次在 Windows 上可能需要按 Tauri 2 最新 API 修小问题。
+- 2026-12-13 Windows 端已同步至 `195acb3`，包含评分 0.4、时间及多来源筛选、新应用图标和文档更新。
+- [apps/windows](apps/windows) 移除首次启动的 Windows 11 弹窗，按托盘所在屏幕的工作区、缩放和窗口外框定位。普通和固定面板复用 `compact.js` 的指针捕获，固定时保留位置并收起原面板。NSIS 安装模式改为 `currentUser`。
+- Rust 1.94.0 + Tauri CLI 2.13.1（npm）完成 release 构建。用本机 PyInstaller 6.21.0 生成 onedir 核心，临时 `bundle.resources` 配置加入 `rage.exe` 和 `_internal/`。本地 `dist/windows/` 有两种安装包及 MSI 解出的可运行目录。常规源码构建仍需另配核心。
+- `src/rage/cli.py`、`src/rage/mcp_server.py` 修复 Windows 默认 GBK 管道的 UTF-8 输出和 MCP 输入。两处测试读取 UTF-8 文件时显式指定编码。
+- 修复 Win10 在评分请求鉴权失败时偶发的连接重置。整活版报告滚动到底部时高亮「计分规则」，已同步仓库内的 Magpie 报告资源。
+- 普通与置顶窗口都可退出应用，切换时传递筛选与风格。首个 SSE 通知与初始刷新共用同一次偏好加载，避免短暂显示错误周期。同一服务进程内串行读写偏好，保存后通知 Windows 刷新托盘角标。
 
 ### 5.6 Magpie（已装进本机 Magpie）
 
@@ -249,18 +252,20 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 - 页面：Chrome / Playwright 在真实 DB 上验证两套报告（1440px 桌面、390px 手机）：数据、图表、热力、案发现场、弹窗、弹幕/冷静/打码、趋势表、简洁版明暗主题均可用；无 console error、无外网请求、无横向溢出。400px compact 和 380px Magpie page 也已截图。截图中包含真实对话片段，只作本地验证，不要提交到仓库。
 - macOS：Swift debug / release 构建、临时签名校验、替换并启动 `~/Applications/RageMonitor.app`、本地服务与页面资源校验通过。WKWebView 实测菜单栏和置顶面板的完整报告入口、两种风格、跨窗口明暗同步。400×640 实窗无溢出，底部贴合；脱敏回归截图在本机 `artifacts/widget-appearance/`，不入库。
 - 外观回归：Chrome 对照确认样稿，报告、小组件的两套风格均验证明暗、系统跟随与切换后保留；真实 Magpie 侧栏验证三档外观和跨风格保存，已恢复跟随 Magpie。宿主主题变化用本机桥接脚本与沙箱事件模拟，未修改系统或 Magpie 全局偏好。
-- Windows：未编译。
+- Windows 10 专业版 19045 x64，200% 缩放。Python 3.12.13 默认 GBK 环境 106 项、Node 12 项通过。MCP 中文及 emoji 输入、CLI JSON、HTTP 鉴权通过；连续 120 次未授权评分请求的连接重置从 28 次降到 0 次。12 轮并发更新均保留了默认周期和角标偏好。
+- Windows 默认库已备份并用 0.4 规则重算。消息、会话、向量逐行一致，SQLite 完整性和外键检查通过。未配置可选模型复核。
+- Windows 独立测试库实测浮窗左移 224、置顶后左移 235 个逻辑像素，简洁模式也可拖动。两套报告页头导航、半圆仪表、置顶退出、单实例唤起通过。已逐文件核对 MSI 中的 71 个核心文件，从解包目录启动托盘与内置核心，确认与默认库计数一致。测试截图在本机 `artifacts/windows/`。
 - Magpie：路径插件已装并 on；5 个工具、页面、async hook 均加载；页快照写真实数据；真实网关请求的 user+assistant 已成功 ingest；tool_result / harness 过滤后不再污染；页面已在真实 Magpie 侧栏显示（94 分，来源含 Antigravity）。
 - 真实读数：2026-12-12 23:03 `rage stats --all` 默认库 459 / 3,516 / 188；当天最后一次 `--reset` 全量扫描 8–9 秒、457 / 3,491 / 187，之后本机日志与 Magpie 实时轮次继续增量写入；`/api/rescore` 实测约 4 秒且计数不变（`.data` 开发库未随这次重算更新）。
 - 词库 0.3 真实库重算：重扫前 3,438 条用户消息 / 178 个事件，旧/新词库对比新增 0 个事件（新词只出现在创意写作、整条跳过）；增量重扫后 3,471 / 187，增量来自期间新消息。截图示例「你tm 是猪」0.94、「有什么毛病」0.80、「你管那么多…傻逼」0.97、「谁让你替我做决定」0.87，均已入库并计为事件。
 
 **未验证/待办**：
 
-1. Windows 实机 `cargo tauri build`，修 API/配置兼容。
+1. Windows 11、混合缩放多屏、NSIS/MSI 安装升级与卸载、开机启动验证。
 2. macOS 原生交互（popover 位置、NSPanel 跨 Space、登录启动、状态栏图标在深浅色菜单栏的可见性）。
 3. 两套报告页的真人视觉签收（自动截图和交互验证已过，尚未由用户逐屏确认）。
 4. 后续验证间接抱怨、反讽的漏报与普通追问的误报；不把模型自动标签当作人工真值。
-5. 打包：macOS 签名/公证/Homebrew；Windows Authenticode + NSIS/MSI + WebView2；Python sidecar。
+5. 打包：macOS 签名/公证/Homebrew；Windows Authenticode 和可重复的 Python sidecar 打包流程。
 6. 语义索引接真实的本地 embedding（Ollama / Magpie `/v1/embeddings`），不要用云端。
 7. Antigravity 助手正文不可得；该来源的转移率暂时空着。
 8. Docker 镜像构建 / 容器实跑；本机 Docker daemon 未运行，目前只校验了 compose 配置。
@@ -286,4 +291,4 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 1. 读本文件 + `形态方案.md`。
 2. 跑 `python3 -m compileall -q src tests` 和 `PYTHONPATH=src python3 -m unittest discover -s tests`；`cd magpie-plugin && npm test`。
 3. `rage scan --reset` 重扫并确认数字；如果要看页面，`rage serve --db .data/rage.sqlite`，从 `runtime.json` 取 token。
-4. 按上面「未验证/待办」顺序推进，优先 Windows 实机编译、macOS 原生交互、两套报告真人签收和真实本地 embedding。
+4. 按上面「未验证/待办」顺序推进，优先 Windows 安装回归、macOS 原生交互、两套报告真人签收和真实本地 embedding。

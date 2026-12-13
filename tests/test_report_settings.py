@@ -3,10 +3,12 @@ import os
 import tempfile
 import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from pathlib import Path
 from unittest.mock import patch
 
+from rage import store
 from rage.lexicon import Lexicon
 from rage.server import Handler, RageHTTPServer
 
@@ -68,7 +70,9 @@ class ReportSettingsTests(unittest.TestCase):
         self.assertEqual(updated["menubar_badge"], "follow")
         self.assertEqual(updated["resolved_badge_range"], "30d")
         self.assertTrue(self.prefs.exists())
-        self.assertEqual(self.prefs.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads(self.prefs.read_text(encoding="utf-8"))["default_range"], "30d")
+        if os.name == "posix":
+            self.assertEqual(self.prefs.stat().st_mode & 0o777, 0o600)
 
         self.post("/api/prefs", {"default_range": "bad"}, status=400)
         self.post("/api/prefs", {"menubar_badge": "bad"}, status=400)
@@ -91,6 +95,23 @@ class ReportSettingsTests(unittest.TestCase):
         self.assertEqual(custom["selected_sources"], ["claude_code", "codex"])
 
         self.get("/api/summary?from=2026-12-10&to=2026-12-09", status=400)
+
+    def test_concurrent_prefs_updates_preserve_both_settings(self):
+        start = threading.Barrier(2)
+
+        def save(patch):
+            start.wait()
+            store.save_prefs(patch, self.prefs)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            period = pool.submit(save, {"default_range": "30d"})
+            badge = pool.submit(save, {"menubar_badge": "today"})
+            period.result()
+            badge.result()
+
+        saved = self.get("/api/prefs")
+        self.assertEqual(saved["default_range"], "30d")
+        self.assertEqual(saved["menubar_badge"], "today")
 
     def test_score_is_authenticated_read_only_and_matches_the_core(self):
         for text in ("Claude，你个废物！", "Fxxk Dario", "Fxxk A➗", "又错了，重写！！"):
@@ -115,7 +136,7 @@ class ReportSettingsTests(unittest.TestCase):
         self.assertIn("notice", self.post("/api/lexicon", {"action": "add", **term}))
         self.post("/api/lexicon", {"action": "remove", **term})
         self.assertFalse(self.post("/api/score", {"text": term["term"]})["is_event"])
-        saved = json.loads(self.lexicon.read_text())
+        saved = json.loads(self.lexicon.read_text(encoding="utf-8"))
         for key, value in rules.items():
             self.assertEqual(saved[key], value)
         self.assertFalse(self.db.exists())
