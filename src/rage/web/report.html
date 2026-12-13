@@ -533,12 +533,6 @@
     font-size: 20px;
     font-weight: 900;
   }
-  .rx-sub {
-    margin: -6px 0 14px;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--ink-2);
-  }
   .finding-item {
     background: var(--card);
     border: var(--border-thin);
@@ -1110,11 +1104,11 @@
   }
 
   /* =========================================================
-     11. Method & Footer
+     11. Method
      ========================================================= */
   .method-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: 1fr;
     gap: 20px;
   }
   .method-box {
@@ -1125,25 +1119,6 @@
   }
   .method-box h3 { margin: 0 0 8px; font-size: 15px; font-weight: 900; }
   .method-box p { margin: 0; font-size: 13px; line-height: 1.65; color: var(--ink-2); font-weight: 500; }
-  .fine-print {
-    margin: 20px 0 0;
-    padding-top: 14px;
-    border-top: 2px dashed var(--ink);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink-3);
-    line-height: 1.7;
-  }
-  .site-footer {
-    margin-top: 14px;
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-    font-size: 12px;
-    font-weight: 800;
-  }
-
   /* =========================================================
      Floating Tooltip & Particle Layer & Modal
      ========================================================= */
@@ -1237,11 +1212,13 @@
   /* =========================================================
      Responsive
      ========================================================= */
+  @media (min-width: 768px) {
+    .method-grid { grid-template-columns: 1fr 1fr; }
+  }
   @media (max-width: 1024px) {
     .overview-grid { grid-template-columns: 1fr; }
     .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cases-grid { grid-template-columns: 1fr; }
-    .method-grid { grid-template-columns: 1fr; }
     .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 640px) {
@@ -1491,7 +1468,7 @@
       <a href="#composition">血压成分</a>
       <a href="#cases">案发现场</a>
       <a href="#heatmap">破防时刻</a>
-      <a href="#method">算法与边界</a>
+      <a href="#method">计分规则</a>
     </nav>
     <div class="rm-act">
       <button id="danmakuToggle" type="button" class="comic-btn" aria-pressed="true" title="开关顶部吐槽弹幕">💬 弹幕</button>
@@ -1521,17 +1498,17 @@
     <div class="hazard-strip" aria-hidden="true"></div>
     <div class="masthead-top">
       <span id="archiveBadge" class="sticker sticker-dark">本地情绪档案</span>
-      <span id="archiveSticker" class="sticker">真实数据 · 本地生成</span>
-      <span class="sticker sticker-red tilt-r">⚠️ 谨防砸电脑</span>
+      <span id="archiveSticker" class="sticker">—</span>
+      <span class="sticker sticker-red tilt-r">💢 红温预警</span>
     </div>
 
     <div class="masthead-main">
       <div>
         <h1>AI 破防报告<span class="bang">！</span><span class="tremble" style="display:inline-block;">💢</span></h1>
-        <p class="dek">一份关于你和机器如何互相消耗的本地记录。原文只留在这台电脑，数字可以带走（血压自己负责）。</p>
+        <p class="dek">一份关于你和机器如何互相消耗的本地记录。</p>
       </div>
       <div class="stamp-box" aria-hidden="true">
-        本地生成<br>未上传<br>丢人自留
+        红温档案<br>第 <span id="stampWeek">—</span> 周
       </div>
     </div>
 
@@ -1549,7 +1526,7 @@
 
     <div id="redactStatus" class="redact-banner" hidden aria-live="polite">
       <span>⚠️</span>
-      <span>分享打码已开启：引文与上下文已糊成马赛克。截图前仍请检查页头的使用习惯信息。</span>
+      <span>已开启分享打码</span>
     </div>
   </section>
 
@@ -1646,7 +1623,6 @@
           <h2>🏥 本期诊断（急诊病历）</h2>
           <span id="rxBadge" class="sticker sticker-red">读取中</span>
         </div>
-        <p class="rx-sub">自动摘要。点不进原文的部分，都不算结论。</p>
 
         <div class="finding-item">
           <span class="finding-no">01</span>
@@ -1782,7 +1758,7 @@
         <h2>📈 十二周温度（血压心电图）</h2>
         <span id="trendBadge" class="sticker sticker-red">—</span>
       </div>
-      <p>破防率按周。竖虚线是模型第一次出现在你的日志里，不是发布日期。</p>
+      <p>竖虚线标记模型首次使用时间。</p>
     </div>
 
     <div class="chart-box">
@@ -1807,7 +1783,7 @@
         <h2>🚨 谁最气人（赛博通缉榜）</h2>
         <span class="sticker tilt-l">悬赏通缉</span>
       </div>
-      <p>每 100 条用户消息的破防事件。样本少于 50 条不上榜；区间是 95% Wilson。</p>
+      <p>每 100 条用户消息的破防事件。n ≥ 50 · 95% Wilson 区间</p>
     </div>
 
     <div class="board-wrap">
@@ -1825,7 +1801,6 @@
       </div>
     </div>
 
-    <p id="boardNote" class="board-note">—</p>
   </section>
 
   <!-- 8. 气从哪儿来 (#composition) -->
@@ -1834,12 +1809,11 @@
       <div class="sec-title-wrap">
         <h2>🧪 气从哪儿来（血压成分表）</h2>
       </div>
-      <p>一条消息可以命中多类。百分比按命中次数计，不是按消息数。</p>
+      <p>按信号命中次数统计。</p>
     </div>
 
     <div id="compositionList" class="comp-list"></div>
 
-    <p class="board-note">脏话是音量最大的信号，不是唯一的信号。很多真正让人返工的回合，一个脏字都没有。</p>
   </section>
 
   <!-- 9. 案发现场 (#cases) -->
@@ -1910,16 +1884,16 @@
     </div>
   </section>
 
-  <!-- 11. 算法与边界 (#method) -->
+  <!-- 11. 计分规则 (#method) -->
   <section id="method" class="card">
     <div class="sec-head">
-      <h2>📖 算法与边界（免责说明书）</h2>
+      <h2>📖 计分规则</h2>
     </div>
 
     <div class="method-grid">
       <div class="method-box">
         <h3>信号与权重</h3>
-        <p>单条分数 = 1 − e<sup>(−Σw/2.5)</sup>；≥ 0.5 记为一次破防事件。代码块、URL、工具输出先剔除；引用 AI 原话降权。</p>
+        <p>单条分数 = 1 − e<sup>(−Σw/2.5)</sup>。</p>
         <table class="data-table tabular" style="margin-top:10px;">
           <tr><td>脏话 / 辱骂</td><td><b>4</b></td></tr>
           <tr><td>返工指令</td><td><b>3</b></td></tr>
@@ -1932,23 +1906,10 @@
 
       <div class="method-box">
         <h3>指数怎么来</h3>
-        <p>破防率 = 当周破防事件 ÷ 当周用户消息。破防指数 = 本周破防率在你全部历史周中的百分位。少于 4 周时改用绝对映射，并在界面标注。</p>
+        <p>破防率 = 当周事件数 ÷ 当周消息数。破防指数表示本周破防率超过了多少比例的历史周。</p>
       </div>
 
-      <div class="method-box">
-        <h3>不承诺</h3>
-        <p>不做临床诊断；不把模型排名说成因果；不猜 Claude.ai 的模型；不把 bug / error 当脏话；不上传原文。模型少于 50 条消息不上榜。</p>
-      </div>
     </div>
-
-    <p class="fine-print">
-      数据只在本机，服务只绑 127.0.0.1。分享打码会模糊引文和上下文，但页头的使用习惯仍可能暴露信息，截图前自己再看一眼。
-      本页所有数字均来自本机 SQLite，没有虚构样本。
-    </p>
-    <footer class="site-footer">
-      <span id="footerVersion">AI Rage Monitor，整活狂暴版 v0.2</span>
-      <span id="footerTagline">数据来自本机 SQLite · 血压真实</span>
-    </footer>
   </section>
 
 </main>
@@ -1960,7 +1921,7 @@
       <div>
         <div class="modal-title-row">
           <h3 id="modalTitle">案发现场回放</h3>
-          <span id="modalFlag" class="flag" role="note" data-tip="更像是在向 AI 吐槽第三方（系统、账号、同步等），不是直接冲 AI。只读标记，仅作复查线索，不影响分数和破防判定。" hidden>
+          <span id="modalFlag" class="flag" role="note" data-tip="吐槽对象：第三方（系统、账号、同步等）" hidden>
             <span class="flag-i">i</span><span>第三方吐槽</span><span class="flag-sub">复查</span>
           </span>
         </div>

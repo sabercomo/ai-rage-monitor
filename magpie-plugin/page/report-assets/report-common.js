@@ -47,7 +47,7 @@
   const pad = (value) => String(value).padStart(2, "0");
   // Read-only review flag from the scorer; it never changes score or event verdict.
   const VENTING_TIP =
-    "更像是在向 AI 吐槽第三方（系统、账号、同步等），不是直接冲 AI。只读标记，仅作复查线索，不影响分数和破防判定。";
+    "吐槽对象：第三方（系统、账号、同步等）";
   const hasVenting = (flags) => Array.isArray(flags) && flags.includes("venting");
 
   function dateOf(value) {
@@ -1022,7 +1022,7 @@
                 <button type="button">Claude，你个废物！</button>
                 <button type="button">Fxxk Dario</button></div>
             </form>
-            <div id="reading" role="status" aria-live="polite"><span class="empty-result">测试不会写入报告，也不影响破防指数。</span></div>
+            <div id="reading" role="status" aria-live="polite"><span class="empty-result">输入一句话，查看分数和命中词。</span></div>
           </div>
         </div>
       </dialog>
@@ -1056,7 +1056,7 @@
       generation++;
       $("stage")?.remove();
       reading.classList.remove("hot");
-      reading.textContent = "测试不会写入报告，也不影响破防指数。";
+      reading.textContent = "输入一句话，查看分数和命中词。";
     }
 
     function selectLab(test) {
@@ -1144,7 +1144,7 @@
         const result = await request(path, body ? { method: "POST", body } : {});
         renderWords(result);
         if (!body) {
-          showNote("增删自动保存，不改变历史评分。");
+          showNote("增删自动保存。");
           return;
         }
         clearScore();
@@ -1154,7 +1154,7 @@
           await request("/api/rescore", { method: "POST", body: {} });
           location.reload();
         } else {
-          showNote(result.notice || "已保存，历史评分不变。");
+          showNote(result.notice || "已保存。");
         }
       } catch (error) {
         if (!body) loaded = false;
@@ -1182,7 +1182,7 @@
       advanced.hidden = !advanced.hidden;
       $("basic").hidden = !advanced.hidden;
       $("advancedToggle").textContent = advanced.hidden ? "高级编辑" : "返回词条";
-      showNote(advanced.hidden ? "增删自动保存，不改变历史评分。" : "只保存新增规则，内置词条不可删除。");
+      showNote(advanced.hidden ? "增删自动保存。" : "编辑自定义规则。");
     };
     function saveEditor(recalculate) {
       try {

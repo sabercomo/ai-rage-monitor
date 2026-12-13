@@ -953,7 +953,7 @@ html[data-mode=fun] .compact #desktopWidget { border-radius: 15px; border: 2.5px
 [data-mode=fun] #widgetScoreVal { text-shadow: 2.5px 2.5px 0 #141414; }
 #widgetScoreSub { margin-top: 6px; }
 #widgetBeanBtn { position: relative; cursor: pointer; border: none; background: none; padding: 1px 3px; }
-#widgetBeanBtn svg,#ring svg,#ring { height: 64px; width: 64px; }
+#widgetBeanBtn svg { height: 64px; width: 64px; }
 #widgetBeanBtn:hover { transform: rotate(-7deg) scale(1.06); }
 #widgetBeanBtn:active { transform: translate(1px,3px) rotate(5deg); }
 #widgetLevelBadge { font-size: 11px; letter-spacing: .02em; }
@@ -1085,6 +1085,22 @@ html[data-theme=dark] body.compact { background-color: var(--bg-canvas); }
 body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.19,.97); }
 #caseSource { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #caseLink { flex: none; }
+#widgetGauge {width:88px;height:62px;flex:none;display:flex;align-items:center;justify-content:center;margin:0 3px 3px 0;}
+#widgetGauge svg{display:block;width:88px;height:56px;overflow:visible;color:var(--ink-primary)}
+#needle {transform-origin:48px 48px;transform:rotate(var(--bearing));transition:transform .38s cubic-bezier(.18,.8,.26,1)}
+@media(prefers-reduced-motion:reduce){#needle{transition:none}}
+.wfoot{column-gap:10px;padding-block:2px;}
+.wfoot>span{min-width:0;}
+#widgetScanTime{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wfoot #scold {margin-left:auto;flex:none;white-space:nowrap}
+#quitApp{display:inline-flex;align-items:center;justify-content:center;color:var(--ink-secondary);gap:5px;white-space:nowrap;flex:none;height:26px;padding:0 6px;border:1px solid transparent;background:transparent;line-height:1;border-radius:6px;cursor:pointer;font-weight:550;font-size:11px;letter-spacing:.01em;margin-right:-5px;}
+#quitApp svg{width:14px;height:14px;display:block}
+#quitApp:hover,#quitApp:focus-visible {color:var(--accent-red); background-color:var(--accent-red-soft);border-color:var(--accent-red-border)}
+#quitApp:active {transform:translateY(1px)}
+[data-mode=fun] #quitApp{font-weight:700}
+[data-mode=fun] #quitApp:hover{border:1.5px solid var(--accent-red)}
+#quitApp[hidden]{display:none!important}
+@media(max-width:355px){#widgetGauge{width:68px;margin-right:0}#widgetGauge svg{width:68px}.wfoot{column-gap:4px;padding-inline:8px}}
 </style>
 <!-- compact-body -->
 <aside id="desktopWidget" class="desktop-widget" aria-label="桌面悬浮小组件">
@@ -1139,12 +1155,28 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
           </div>
           <div id="widgetScoreSub" class="text-[11px] t-secondary mt-1">读取中…</div>
         </div>
-        <!-- Editorial Mini Radial Telemetry Arc -->
-        <div id="ring" class="only-editorial w-12 h-12 shrink-0 flex items-center justify-center" aria-hidden="true">
-          <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-            <circle cx="24" cy="24" r="19" stroke="var(--bg-muted)" stroke-width="4.5"/>
-            <circle id="widgetRadialArc" cx="24" cy="24" r="19" stroke="var(--accent-red)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="119.38" stroke-dashoffset="119.38" transform="rotate(-90 24 24)" style="transition: stroke-dashoffset 0.35s ease;"/>
-            <circle cx="24" cy="24" r="4" fill="var(--accent-red)"/>
+        <div id="widgetGauge" class="only-editorial" aria-hidden="true">
+          <svg viewBox="0 0 96 60" fill="none">
+            <path d="M7.00 48.00 A41 41 0 0 1 15.52 22.97" stroke="var(--ink-tertiary)" stroke-width="6" opacity="0.38"/>
+            <path d="M17.33 20.79 A41 41 0 0 1 44.01 7.19" stroke="var(--ink-tertiary)" stroke-width="6" opacity="0.57"/>
+            <path d="M46.84 7.02 A41 41 0 0 1 73.03 15.52" stroke="var(--ink-tertiary)" stroke-width="6" opacity="0.78"/>
+            <path d="M75.21 17.33 A41 41 0 0 1 87.68 37.68" stroke="var(--accent-red)" stroke-width="6" opacity="1"/>
+            <path d="M88.30 40.44 A41 41 0 0 1 89.00 48.00" stroke="var(--accent-red)" stroke-width="6" opacity="1"/>
+            <path d="M15.50 48.00 L20.00 48.00" stroke="var(--ink-tertiary)" stroke-linecap="round" stroke-width="1.5" opacity=".74"/>
+            <path d="M17.09 37.96 L19.47 38.73" stroke="var(--ink-tertiary)" stroke-linecap="round" stroke-width="1.5" opacity=".74"/>
+            <path d="M21.71 28.90 L23.73 30.37" stroke="var(--ink-tertiary)" stroke-linecap="round" stroke-width="1.5" opacity=".74"/>
+            <path d="M28.90 21.71 L30.37 23.73" stroke="var(--ink-tertiary)" stroke-linecap="round" stroke-width="1.5" opacity=".74"/>
+            <path d="M37.96 17.09 L38.73 19.47" stroke="var(--ink-tertiary)" stroke-linecap="round" stroke-width="1.5" opacity=".74"/>
+            <path d="M48.00 15.50 L48.00 20.00" stroke="var(--ink-tertiary)" stroke-linecap="round" stroke-width="1.5" opacity=".74"/>
+            <path d="M58.04 17.09 L57.27 19.47" stroke="var(--ink-tertiary)" stroke-linecap="round" stroke-width="1.5" opacity=".74"/>
+            <path d="M67.10 21.71 L65.63 23.73" stroke="var(--ink-tertiary)" stroke-linecap="round" stroke-width="1.5" opacity=".74"/>
+            <path d="M74.29 28.90 L72.27 30.37" stroke="var(--ink-tertiary)" stroke-linecap="round" stroke-width="1.5" opacity=".74"/>
+            <path d="M78.91 37.96 L76.53 38.73" stroke="var(--ink-tertiary)" stroke-linecap="round" stroke-width="1.5" opacity=".74"/>
+            <path d="M80.50 48.00 L76.00 48.00" stroke="var(--ink-tertiary)" stroke-linecap="round" stroke-width="1.5" opacity=".74"/>
+          <g id="needle">
+           <path d="M45.3 47.5 L47.1 13 Q48 10.7 48.9 13 L50.7 47.5 Z" fill="currentColor"/>
+           <circle cx="48" cy="48" r="5.2" fill="currentColor"/><circle cx="48" cy="48" r="1.75" fill="var(--bg-card)"/>
+          </g>
           </svg>
         </div>
         <!-- Comic Clickable Angry Bean -->
@@ -1243,7 +1275,9 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
       <span class="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
       <span id="widgetScanTime">读取中…</span>
     </span>
-    <span class="only-editorial">仅本地</span><button type="button" id="scold" class="only-comic open-dario-btn text-[10px] font-bold t-red hover:underline cursor-pointer bg-transparent border-0 p-0">📣 A➗ · Claude 护短</button>
+    <button type="button" id="scold" class="only-comic open-dario-btn text-[10px] font-bold t-red hover:underline cursor-pointer bg-transparent border-0 p-0">📣 A➗ · Claude 护短</button>
+    <button type="button" id="quitApp" hidden aria-label="退出应用" title="退出 AI Rage Monitor">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v9"/><path d="M6.45 5.45a8.75 8.75 0 1 0 11.1 0"/></svg>退出应用</button>
   </div>
 </aside>
 </template>
@@ -1287,6 +1321,7 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
     };
     const pin = (on) => {
       panel.classList.toggle("pinned", on);
+      $("#quitApp").hidden = !on;
       document.getElementById("mbPin").hidden = !on;
       document.getElementById("popoverArrow").hidden = on;
       $("#widgetPinMainBtn").setAttribute("aria-pressed", String(on));
@@ -1295,13 +1330,14 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
     };
     $("#widgetPinMainBtn").onclick = () => pin(!panel.classList.contains("pinned"));
     $("#widgetCloseBtn").onclick = () => show(false);
+    $("#quitApp").onclick = () => show(false);
     $(".theme-icon").onclick = () => setStyle(root.dataset.mode, root.dataset.theme === "dark" ? "light" : "dark");
     $("#widgetRefreshBtn").onclick = () => $("#widgetScanTime").textContent = "样稿 · 刚刚刷新";
     $("#brandWeek").textContent = "本周 · 第 50 周";
     $("#widgetScoreVal").textContent = "82";
     $("#widgetLevelBadge").textContent = "Ⅳ 级 · 重度磨损";
     $("#widgetScoreSub").textContent = "高于你 82% 的历史周 · 较上期 +11";
-    $("#widgetRadialArc").setAttribute("stroke-dashoffset", "21.49");
+    $("#needle").style.setProperty("--bearing", "57.6deg");
     doc.querySelectorAll(".widget-mood-btn")[3].classList.add("active");
     doc.querySelectorAll(".kpis .font-num").forEach((el, i) => el.textContent = ["7", "+3", "23"][i]);
     $(".kpis path").setAttribute("d", "M2 19 L14 14 L24 17 L36 10 L48 9 L62 4");

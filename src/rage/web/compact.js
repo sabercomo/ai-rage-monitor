@@ -30,7 +30,7 @@
     $(".hero-title").textContent = preview ? "档位预览" : "破防指数";
     $("#widgetLevelBadge").textContent = preview ? preview.dataset.moodBadge : level;
     $("#widgetScoreVal").textContent = index;
-    $("#widgetRadialArc").setAttribute("stroke-dashoffset", 119.38 * (1 - index / 100));
+    $("#needle").style.setProperty("--bearing", (index * 1.8 - 90) + "deg");
     moods.forEach((button) => {
       const selected = R.levelFor(Number(button.dataset.moodScore)).simple === level;
       button.classList.toggle("active", selected);
@@ -39,7 +39,7 @@
 
     const sub = $("#widgetScoreSub");
     if (preview) {
-      sub.textContent = "仅预览档位，不改变统计。";
+      sub.textContent = "预览中 · 即将恢复";
       return;
     }
     const delta = summary.delta_rate;
@@ -136,6 +136,8 @@
   $("#widgetPinMainBtn span").textContent = pinned ? "取消固定" : "固定到桌面";
   $("#widgetPinMainBtn").setAttribute("aria-pressed", String(pinned));
   $("#widgetPinMainBtn").onclick = () => bridge(pinned ? "unpin" : "pin");
+  $("#quitApp").hidden = !pinned;
+  if (pinned) $("#quitApp").onclick = () => bridge("quit");
   $("#widgetCloseBtn").onclick = () => bridge(tauri && pinned ? "unpin" : "close");
 
   if (pinned && mac) {

@@ -44,7 +44,8 @@
   function renderMasthead() {
     const week = R.isoWeek(data.latest_week || data.period_end);
     $("#archiveBadge").textContent = `本地情绪档案 · ${week.year} 年第 ${week.week} 周`;
-    $("#archiveSticker").textContent = `${data.period_label} · 真实数据`;
+    $("#archiveSticker").textContent = data.period_label;
+    $("#stampWeek").textContent = week.week;
     $("#archiveNo").textContent = R.archiveNo(data.period_end);
     $("#metaPeriod").textContent = R.rangeLabel(data.period_start, data.period_end);
     $("#metaSample").textContent = `${R.num(data.human_messages)} 条用户消息 / ${R.num(data.human_conversations)} 个会话`;
@@ -77,8 +78,7 @@
     $("#heroDeltaLine").innerHTML = scoreLine;
 
     $("#heroFoot").innerHTML =
-      `本周每 100 条消息有 <b>${R.one(data.latest_week_rate)}</b> 条破防事件，你的基线是 <b>${R.one(data.baseline)}</b> 条。` +
-      (data.index_mode === "percentile" ? "指数是个人历史百分位，不是临床诊断。" : "历史周不足 4 个，指数按绝对映射。");
+      `本周每 100 条消息有 <b>${R.one(data.latest_week_rate)}</b> 条破防事件，你的基线是 <b>${R.one(data.baseline)}</b> 条。`;
   }
 
   function renderDiagnosis() {
@@ -139,7 +139,7 @@
       $("#finding3Text").textContent =
         `${first.model} 排第 1，每 100 条 ${R.one(first.rate)} 次` +
         (second ? `；${second.model} 排第 2，${R.one(second.rate)} 次` : "") +
-        "。别急着下结论，样本不一样。";
+        "。";
       $("#finding3Note").textContent = `见下方气人榜 · 上榜门槛 ${data.min_model_n || 50} 条`;
     } else {
       $("#finding3Title").textContent = "还没有通缉对象";
@@ -196,7 +196,6 @@
     } else {
       items.push(["暂无数据", "先跑一次 rage scan，再回来看"]);
     }
-    items.push(["隐私声明", "本地生成 · 未上传（丢人只留在本机）"]);
     const guardLine = '<span class="danmaku-item"><span class="danmaku-pill"><b>A</b><i class="divide">➗</i> · Claude 护短</span>🚫 不准骂模型！跟我一起说：Fxxk Dario（达里奥）！</span>';
     const html = guardLine + items
       .map(([pill, text]) => `<span class="danmaku-item"><span class="danmaku-pill">${R.esc(pill)}</span>${R.esc(text)}</span>`)
@@ -391,10 +390,6 @@
     }
 
     $("#plea")?.addEventListener("click", showGuard);
-    const hasChatGPT = (data.sources || []).some((source) => source.source === "chatgpt");
-    $("#boardNote").innerHTML =
-      "模型不是随机分配：任务、项目、时间段都混在一起，排名只说明相关。" +
-      (hasChatGPT ? "<b>ChatGPT 已导入</b>。" : "<b>ChatGPT 还没导入</b>，导出后会多一行。");
     $$(".ci-plot").forEach((plot) => {
       plot.addEventListener("mouseenter", () => {
         const rect = plot.getBoundingClientRect();
@@ -432,7 +427,7 @@
   function renderCases() {
     const grid = $("#casesGrid");
     cases = (data.top_cases || []).slice(0, 3);
-    $("#casesSub").textContent = `${cases.length} 条原始证据，连同上一轮 AI 干了什么。点开可看完整上下文。`;
+    $("#casesSub").textContent = `${cases.length} 条用户反馈与上一轮回复`;
     if (!cases.length) {
       grid.innerHTML = '<article class="case-card" style="grid-column:1/-1"><div class="case-tape"></div><p class="case-context" style="border:0;">这个区间没有破防事件，暂时没有证物。</p></article>';
       return;
@@ -450,7 +445,7 @@
           <div class="case-meta"><span class="case-no">证据 ${R.pad(index + 1)}</span><span>${R.shortTs(item.ts)}</span><span>${R.esc(item.model || "未记录")}</span></div>
           <div class="case-quote-wrap">
             <blockquote class="case-quote">${R.highlight(R.clip(item.excerpt || item.text || "", 160), item.match_terms || [])}</blockquote>
-            <div class="censor-tape"><span>⚠️ 文明上网 · 原文已打码</span></div>
+            <div class="censor-tape"><span>原文已打码</span></div>
           </div>
           <div class="case-tags">${tags}</div>
           <div class="case-flag-row">${R.hasVenting(item.flags) ? `<span class="flag-arrow">↳</span><span class="flag" tabindex="0" role="note" data-tip="${R.VENTING_TIP}"><span class="flag-i">i</span><span>第三方吐槽</span><span class="flag-sub">复查</span></span>` : ""}</div>
@@ -517,11 +512,6 @@
       .join("");
   }
 
-  function renderFooter() {
-    $("#footerVersion").textContent = `AI Rage Monitor，整活狂暴版 v0.2，${R.todayLabel()}`;
-    $("#footerTagline").textContent = "数据来自本机 SQLite · 血压真实";
-  }
-
   function renderAll() {
     renderMasthead();
     renderHero();
@@ -533,7 +523,6 @@
     renderComposition();
     renderCases();
     renderHeatmap();
-    renderFooter();
   }
 
   async function openCase(id, trigger) {
@@ -680,7 +669,7 @@
     const insult = /废物|有病|垃圾|智障|脑残|傻[逼比鸟瓜]|笨[蛋死]|真笨|太笨|真菜|真傻|是猪|蠢|白痴|真烂|滚蛋|f[ux*＊]{1,2}c?k|法克|骂|弱智|去死|没用|你大爷|没脑子|气死我了/;
     if (chant.test(s) || (/dario|达里奥|達里奧/.test(s) && insult.test(s))) {
       $("b", reading).textContent = "合唱暗号正确！";
-      $("small", reading).textContent = "Claude 已开麦 · 不计入报告";
+      $("small", reading).textContent = "Claude 已开麦";
       const again = R.element("button", "再唱一遍", "sing-again");
       again.onclick = sing;
       reading.append(again);

@@ -10,7 +10,6 @@
   const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   let data = null;
-  let status = null;
   let cases = [];
   const tooltip = $("#globalTooltip");
   function showTooltip(html, x, y) {
@@ -37,15 +36,11 @@
   function renderMasthead() {
     const week = R.isoWeek(data.latest_week || data.period_end);
     $("#archiveBadge").textContent = `本地情绪档案 · ${week.year} 年第 ${week.week} 周`;
-    $("#archiveSticker").textContent = `${data.period_label} · 真实数据`;
+    $("#archiveSticker").textContent = data.period_label;
     $("#archiveNo").textContent = R.archiveNo(data.period_end);
     $("#metaPeriod").textContent = R.rangeLabel(data.period_start, data.period_end);
     $("#metaSample").textContent = `${R.num(data.human_messages)} 条用户消息 / ${R.num(data.human_conversations)} 个会话`;
     $("#metaSources").textContent = (data.sources || []).map((item) => item.label).join("、") || "—";
-    const scan = status && status.last_scan && status.last_scan.finished_at;
-    $("#sideNote").innerHTML = `只读本机日志，不上传原文。<br>数据来自本机 SQLite，最近扫描 ${scan ? R.shortTs(scan) : "尚未扫描"}`;
-    $("#footerVersion").textContent = `AI Rage Monitor，简洁版 v0.2，${R.todayLabel()}`;
-    $("#footerTagline").textContent = "数据来自本机 SQLite · 未上传";
   }
 
   function renderHero() {
@@ -58,8 +53,7 @@
         : `历史周不足 4 个，按绝对映射；${deltaLine()}`;
     $("#heroFoot").innerHTML =
       `本周每 100 条消息有 <b class="font-num text-sm t-primary font-semibold">${R.one(data.latest_week_rate)}</b> 条破防事件，` +
-      `你的基线是 <b class="font-num text-sm t-primary font-semibold">${R.one(data.baseline)}</b> 条。` +
-      (data.index_mode === "percentile" ? "指数是个人历史百分位，不是临床诊断。" : "历史周不足 4 个，指数按绝对映射。");
+      `你的基线是 <b class="font-num text-sm t-primary font-semibold">${R.one(data.baseline)}</b> 条。`;
     const meter = $("#heroMeter");
     meter.setAttribute("aria-valuenow", String(index));
     meter.setAttribute("aria-label", `破防指数 ${index}，满分 100`);
@@ -143,7 +137,7 @@
       $("#finding3Text").textContent =
         `${first.model} 排第 1，每 100 条 ${R.one(first.rate)} 次` +
         (second ? `；${second.model} 排第 2，${R.one(second.rate)} 次` : "") +
-        "。别急着下结论，样本不一样。";
+        "。";
       $("#finding3Note").textContent = `见下方气人榜 · 上榜门槛 ${data.min_model_n || 50} 条`;
     } else {
       $("#finding3Title").textContent = "还没有通缉对象";
@@ -378,12 +372,6 @@
         .join("");
     }
 
-    const hasChatGPT = (data.sources || []).some((source) => source.source === "chatgpt");
-    $("#boardNote").innerHTML =
-      "模型不是随机分配：任务、项目、时间段都混在一起，排名只说明相关。" +
-      (hasChatGPT
-        ? '<b class="t-secondary font-medium">ChatGPT 已导入</b>。'
-        : '<b class="t-secondary font-medium">ChatGPT 还没导入</b>，导出后会多一行。');
     $$(".ci-plot").forEach((plot) => {
       plot.addEventListener("mouseenter", () => {
         const rect = plot.getBoundingClientRect();
@@ -437,7 +425,7 @@
   function renderCases() {
     const grid = $("#casesGrid");
     cases = (data.top_cases || []).slice(0, 3);
-    $("#casesSub").textContent = `${cases.length} 条原始证据，连同上一轮 AI 干了什么。点开可看完整上下文。`;
+    $("#casesSub").textContent = `${cases.length} 条用户反馈与上一轮回复`;
     if (!cases.length) {
       grid.innerHTML = '<div class="surface-card rounded-[20px] p-6 text-sm t-tertiary">这个区间没有破防事件，暂时没有证物。</div>';
       return;
@@ -618,16 +606,34 @@
       if (event.key === "Escape") closeCaseModal();
     });
 
-    const navLinks = $$("nav a");
+    const nav = $(".report-sections");
+    const navLinks = $$("a", nav);
     const sections = navLinks.map((link) => document.querySelector(link.getAttribute("href"))).filter(Boolean);
     if (sections.length) {
+      let active;
       const setActive = () => {
-        const marker = window.scrollY + Math.min(window.innerHeight * 0.35, 240);
+        const inset = $(".rm-top").offsetHeight + 28;
         let current = sections[0];
-        sections.forEach((section) => {
-          if (section.offsetTop <= marker) current = section;
+        for (const section of sections) {
+          if (section.getBoundingClientRect().top <= inset) current = section;
+        }
+        if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) current = sections.at(-1);
+        if (current === active) return;
+        active = current;
+        navLinks.forEach((link) => {
+          const on = link.hash === "#" + current.id;
+          link.classList.toggle("active", on);
+          if (on) link.setAttribute("aria-current", "location");
+          else link.removeAttribute("aria-current");
         });
-        navLinks.forEach((link) => link.classList.toggle("active", link.getAttribute("href") === `#${current.id}`));
+        const link = $(".active", nav);
+        if (link && nav.scrollWidth > nav.clientWidth) {
+          const item = link.getBoundingClientRect();
+          const bar = nav.getBoundingClientRect();
+          if (item.left < bar.left || item.right > bar.right) {
+            nav.scrollLeft += item.left - bar.left - (bar.width - item.width) / 2;
+          }
+        }
       };
       window.addEventListener("scroll", setActive, { passive: true });
       window.addEventListener("resize", setActive);
@@ -644,7 +650,6 @@
     try {
       const payload = await R.loadReport();
       data = payload.data;
-      status = payload.status;
       renderAll();
       R.openWidgetTarget(openCaseModal);
     } catch (error) {

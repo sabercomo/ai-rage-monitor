@@ -110,7 +110,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if panelController == nil {
             let controller = PanelController()
-            controller.web.onAction = { [weak self] action, _ in self?.handle(action: action) }
+            controller.web.onAction = { [weak self] action, _ in
+                if action == "quit" { self?.quit() }
+                else { self?.handle(action: action) }
+            }
             controller.web.onReport = { [weak self] url in self?.showReport(url: url) }
             panelController = controller
         }

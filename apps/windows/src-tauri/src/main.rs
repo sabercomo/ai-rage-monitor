@@ -64,6 +64,9 @@ fn main() {
                 match action {
                     "pin" => show_pinned(&handle),
                     "unpin" => hide_pinned(&handle),
+                    "quit" if handle.state::<AppState>().pinned.load(Ordering::SeqCst) => {
+                        handle.exit(0);
+                    }
                     "close" => {
                         if let Some(window) = handle.get_webview_window("panel") {
                             let _ = window.hide();
