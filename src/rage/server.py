@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from . import pipeline, query, semantic, store
+from . import feedback, pipeline, query, semantic, store
 from .aggregate import summary as build_summary
 from .lexicon import (
     Lexicon,
@@ -624,6 +624,7 @@ def serve(
     # Create the schema before accepting requests: two first requests racing on a
     # fresh database would otherwise hit "database is locked".
     bootstrap = store.connect(db_path)
+    calibrated = feedback.cached_reviewer(bootstrap) is not None
     bootstrap.close()
     bind_host = (host or "127.0.0.1").strip()
     token = _resolve_token(token)
@@ -654,9 +655,17 @@ def serve(
         signal.signal(signal.SIGINT, shutdown)
     except ValueError:
         pass
+    stop_reviews = threading.Event()
+    if calibrated:
+        threading.Thread(
+            target=feedback.review_loop,
+            args=(db_path, store.app_data_dir() / "feedback-v04", stop_reviews),
+            daemon=True,
+        ).start()
     try:
         httpd.serve_forever(poll_interval=0.5)
     finally:
+        stop_reviews.set()
         httpd.server_close()
         try:
             current = read_runtime(db_path)

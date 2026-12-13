@@ -12,6 +12,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
+from . import feedback
 from .text import (
     clean_text,
     looks_like_creative_writing,
@@ -33,6 +34,31 @@ class ScoreResult:
     apology_matches: list[str] = field(default_factory=list)
     defensive_matches: list[str] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
+
+    @property
+    def target(self) -> str:
+        for name in ("venting", "routine", "self_correction", "approval", "banter"):
+            if name in self.flags:
+                return name
+        return "assistant" if self.is_event else "uncertain"
+
+    @property
+    def rework_level(self) -> int:
+        """0 none; 1 iteration; 2 correction; 3 repeated correction."""
+        if not ({"rework", "repeat"} & self.categories.keys()):
+            return 0
+        if not self.is_event:
+            return 1
+        return 3 if "repeat" in self.categories else 2
+
+    @property
+    def confidence(self) -> str:
+        # Evidence strength, not a calibrated probability of a user's feelings.
+        if self.target == "uncertain":
+            return "low"
+        if "context_repair" in self.flags or "review_repair" in self.flags:
+            return "medium"
+        return "high" if self.target != "assistant" or "profanity" in self.categories else "medium"
 
 
 @dataclass(frozen=True)
@@ -86,11 +112,11 @@ def _looks_like_reference_list(text: str, profanity_hits: list[str]) -> bool:
     return sum(1 for marker in _REFERENCE_MARKERS if marker in text) >= 2
 
 
-# Read-only review flag. The scorer can tell that a message is emotionally
+# Attribution veto. The scorer can tell that a message is emotionally
 # negative, but not who it is aimed at. When the previous assistant turn was
 # diagnosing an external problem (and not reporting work just delivered), a
 # message that reports a third-party mishap is more likely venting to the
-# assistant than rage at it. This flag never changes score/is_event.
+# assistant than rage at it. Preserve intensity, but do not debit the model.
 _VENTING_AI_CUES = (
     "你", "您", "你说的", "你写的", "你给的", "你刚才", "你上次",
     "你搞错", "你弄错", "重写", "重新来", "再来一遍", "读题",
@@ -507,6 +533,7 @@ class Lexicon:
     def __init__(self, data: dict[str, Any]):
         self.version = str(data.get("version", "unknown"))
         self.raw = data
+        self.reviewer: feedback.Reviewer | None = None
         self.categories: dict[str, Category] = {}
         for key, spec in data.get("categories", {}).items():
             patterns = tuple(re.compile(p, re.IGNORECASE) for p in spec.get("patterns", []))
@@ -623,7 +650,11 @@ class Lexicon:
                     hits.append(f"similarity:{repeat_similarity:.2f}")
 
             for term, pattern in category.term_patterns:
-                if pattern.search(scoring_text):
+                # Do not disable unrelated custom terms in the same sentence.
+                if key == "rework" and term == "不对":
+                    if re.search(r"(?<!对)(?<!有没有)(?<!是否有)不对", scoring_text):
+                        hits.append(term)
+                elif pattern.search(scoring_text):
                     hits.append(term)
 
             if key == "punctuation" and _all_caps_english(scoring_text):
@@ -631,7 +662,13 @@ class Lexicon:
 
             for pattern in category.patterns:
                 for match in pattern.finditer(scoring_text):
-                    hits.append(match.group(0))
+                    # The built-in doubt and volume patterns overlap on question runs.
+                    hit = match.group(0)
+                    if key == "punctuation" and re.fullmatch(r"[?？]{4,}", hit):
+                        doubt = self.categories.get("doubt")
+                        if doubt and any(p.fullmatch(hit) for p in doubt.patterns):
+                            continue
+                    hits.append(hit)
 
             if hits:
                 weight = category.weight
@@ -640,7 +677,8 @@ class Lexicon:
                 if key == "repeat" and all(hit.startswith("similarity:") for hit in hits):
                     weight = 1.0
                 # "你赢了" plus "我自己写" is stronger than either alone.
-                if key in {"despair", "doubt"} and len(set(hits)) >= 2:
+                distinct = {"???" if re.fullmatch(r"[?？]{3,}", h) else h for h in hits}
+                if key in {"despair", "doubt"} and len(distinct) >= 2:
                     weight += 1.0
                 # A pile of exclamation marks ("！！！！") is shouting even
                 # without any other word; a plain "！！" is just emphasis.
@@ -666,6 +704,32 @@ class Lexicon:
             weights = {key: value for key, value in weights.items() if key == "profanity"}
             matches = {key: value for key, value in matches.items() if key in weights}
 
+        elif weights and _looks_like_third_party_venting(cleaned, prev_assistant_text):
+            flags.append("venting")
+        else:
+            # The model only gets a vote on ambiguous turns with independent
+            # repair evidence. Explicit blame and non-AI uses take priority.
+            evidence = feedback.violation(scoring_text)
+            neutral = feedback.non_complaint(scoring_text, matches) if matches else None
+            if neutral and not evidence:
+                flags.append(neutral)
+            elif "rework" in self.categories and "rework" not in weights:
+                if evidence:
+                    flags.append("context_repair")
+                elif self.reviewer and "profanity" not in weights:
+                    challenge = "doubt" in weights or "despair" in weights
+                    cue = feedback.repair_evidence(scoring_text, prev_assistant_text, challenge)
+                    if cue:
+                        vote = self.reviewer(feedback.context(prev_user_text, prev_assistant_text, text))
+                        if vote is None:
+                            flags.append("review_pending")
+                        elif vote:
+                            flags.append("review_repair")
+                            evidence = cue
+                if evidence:
+                    weights["rework"] = self.categories["rework"].weight
+                    matches["rework"] = [evidence]
+
         raw = sum(weights.values())
         score = 1.0 - math.exp(-raw / 2.5) if raw > 0 else 0.0
         # A single similarity match is a lead, not a standalone event.
@@ -677,15 +741,12 @@ class Lexicon:
             and raw <= 2
             and next(iter(weights), "") in {"despair", "doubt"}
         )
-        # Review hint only: this never changes the score or event verdict.
-        if weights and not is_long and _looks_like_third_party_venting(
-            cleaned, prev_assistant_text
-        ):
-            flags.append("venting")
+        if any(flag in {"routine", "self_correction", "approval", "banter"} for flag in flags):
+            score = 0.0
         return result(
             score=score,
             raw=raw,
-            is_event=score >= 0.5 and not lone_mild,
+            is_event=score >= 0.5 and not lone_mild and "venting" not in flags,
             categories=weights,
             matches=matches,
             repeat_similarity=repeat_similarity,

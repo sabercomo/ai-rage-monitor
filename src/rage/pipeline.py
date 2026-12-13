@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from . import store
+from . import feedback, store
 from .ingest import antigravity, chatgpt, claude_ai, claude_code, codex
 from .lexicon import Lexicon, ScoreResult
 from .models import Conversation, Message
@@ -151,6 +151,7 @@ def ingest_turn(
 
     lex = Lexicon.load_default() if lexicon_path is None else Lexicon.load(lexicon_path)
     conn = store.connect(db_path)
+    lex.reviewer = feedback.cached_reviewer(conn)
     try:
         # Serialize duplicate detection, context lookup and append across HTTP workers.
         conn.execute("BEGIN IMMEDIATE")
@@ -228,10 +229,12 @@ def rescore(
     db_path: str | Path,
     *,
     lexicon_path: str | Path | None = None,
+    reviewer: feedback.Reviewer | None = None,
 ) -> dict[str, Any]:
     """Rescore existing stored messages without reading source logs or clearing the DB."""
     lex = Lexicon.load_default() if lexicon_path is None else Lexicon.load(lexicon_path)
     conn = store.connect(db_path)
+    lex.reviewer = reviewer or feedback.cached_reviewer(conn)
     run_id = store.start_scan_run(conn)
     conversations = 0
     human_messages = 0
@@ -331,6 +334,7 @@ def scan(
     paths = paths or {}
     lex = Lexicon.load_default() if lexicon_path is None else Lexicon.load(lexicon_path)
     conn = store.connect(db_path)
+    lex.reviewer = feedback.cached_reviewer(conn)
     run_id = store.start_scan_run(conn)
 
     counts: dict[str, SourceResult] = {source: SourceResult() for source in sources}

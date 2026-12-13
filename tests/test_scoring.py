@@ -70,9 +70,10 @@ class ScoringTests(unittest.TestCase):
         result = self.lex.score("霍耐特权力的批判是重写黑格尔法哲学的。")
         self.assertFalse(result.is_event, result.categories)
 
-    def test_imperative_rewrite_is_rework(self):
+    def test_routine_rewrite_keeps_rework_signal_without_rage(self):
         result = self.lex.score("重写一下这段，别改结构。")
-        self.assertTrue(result.is_event)
+        self.assertFalse(result.is_event)
+        self.assertEqual(result.target, "routine")
         self.assertIn("rework", result.categories)
 
     def test_english_word_boundary(self):
@@ -231,7 +232,7 @@ class ScoringTests(unittest.TestCase):
         )
         result = self.lex.score(text, prev_assistant_text=prev)
         self.assertIn("venting", result.flags)
-        self.assertTrue(result.is_event)
+        self.assertFalse(result.is_event)
         baseline = self.lex.score(text)
         self.assertAlmostEqual(result.score, baseline.score)
         self.assertEqual(result.raw, baseline.raw)

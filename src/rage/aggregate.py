@@ -102,7 +102,8 @@ def summary(
 ) -> dict[str, Any]:
     labels = labels or {}
     sql = """
-        SELECT m.id, m.ts, m.week_start, m.model, m.source, m.text,
+        SELECT m.id, m.ts, m.week_start,
+               COALESCE(NULLIF(m.prev_assistant_model, ''), m.model) AS model, m.source, m.text,
                m.conversation_id, m.prev_assistant_text, m.prev_assistant_model,
                c.title AS conversation_title, c.project,
                s.score, s.raw, s.is_event, s.categories, s.matches, s.flags,
@@ -198,7 +199,10 @@ def summary(
     latest_week = max(period_weeks) if period_weeks else (weekly[-1]["week_start"] if weekly else None)
     latest_week_row = next((week for week in weekly if week["week_start"] == latest_week), None)
     latest_rate = latest_week_row["rate"] if latest_week_row else 0.0
-    baseline = statistics.median([week["rate"] for week in valid_weeks]) if valid_weeks else 0.0
+    # "Higher than" means strictly higher than completed comparison weeks.
+    # Do not count this week itself or give an all-zero history an index of 100.
+    history = [week for week in valid_weeks if latest_week and week["week_start"] < latest_week]
+    baseline = statistics.median([week["rate"] for week in history]) if history else 0.0
     period_valid_weeks = [
         week
         for week in weekly
@@ -210,8 +214,8 @@ def summary(
         else None
     )
 
-    if len(valid_weeks) >= 4:
-        index = 100.0 * sum(1 for week in valid_weeks if week["rate"] <= latest_rate) / len(valid_weeks)
+    if len(history) >= 4:
+        index = 100.0 * sum(week["rate"] < latest_rate for week in history) / len(history)
         index_mode = "percentile"
     else:
         index = 100.0 * (1.0 - math.exp(-latest_rate / 13.0)) if latest_rate > 0 else 0.0

@@ -11,20 +11,24 @@ from .lexicon import ScoreResult
 from .models import Conversation, Message
 from .text import shorten, week_start_for
 
-SCORE_VERSION = "0.3"
+SCORE_VERSION = "0.4"
 
 
 def default_db_path() -> Path:
     override = (os.environ.get("RAGE_DB") or "").strip()
     if override:
         return Path(override).expanduser()
+    return app_data_dir() / "rage.sqlite"
+
+
+def app_data_dir() -> Path:
     if sys.platform == "darwin":
         base = Path.home() / "Library" / "Application Support" / "AIRageMonitor"
     elif os.name == "nt":
         base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "AIRageMonitor"
     else:
         base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "AIRageMonitor"
-    return base / "rage.sqlite"
+    return base
 
 
 def default_lexicon_path() -> Path:
