@@ -567,6 +567,7 @@ html[data-mode=fun] .compact #desktopWidget { border-radius: 15px; border: 2.5px
 #widgetScoreSub { margin-top: 6px; }
 #widgetBeanBtn { position: relative; cursor: pointer; border: none; background: none; padding: 1px 3px; }
 #widgetBeanBtn svg { height: 64px; width: 64px; }
+[data-theme=dark] #widgetBeanNeutral > circle { fill: #817B73; }
 #widgetBeanBtn:hover { transform: rotate(-7deg) scale(1.06); }
 #widgetBeanBtn:active { transform: translate(1px,3px) rotate(5deg); }
 #widgetLevelBadge { font-size: 11px; letter-spacing: .02em; }
@@ -738,13 +739,9 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
           <circle cx="12" cy="16.5" r="2" fill="currentColor"/>
         </svg>
       </span>
-      <!-- Comic Mini Angry Bean Icon -->
-      <svg class="only-comic shrink-0" width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-        <circle cx="32" cy="34" r="24" fill="#FF6B2B" stroke="#141414" stroke-width="3.5"/>
-        <path d="M18 25 L29 30 M46 25 L35 30" stroke="#141414" stroke-width="3.5" stroke-linecap="round"/>
-        <circle cx="24" cy="34" r="2.8" fill="#141414"/>
-        <circle cx="40" cy="34" r="2.8" fill="#141414"/>
-        <rect x="21" y="42" width="22" height="8" rx="3" fill="#fff" stroke="#141414" stroke-width="2.5"/>
+      <!-- Comic Mini Bean Icon -->
+      <svg class="only-comic shrink-0" width="26" height="26" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+        <use data-widget-bean href="#widgetBeanNeutral"/>
       </svg>
       <div class="leading-tight">
         <div class="brand-name font-bold t-primary">AI Rage Monitor</div>
@@ -793,16 +790,70 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
           </g>
           </svg>
         </div>
-        <!-- Comic Clickable Angry Bean -->
+        <!-- Comic Clickable Bean -->
         <button id="widgetBeanBtn" type="button" class="only-comic p-1 rounded-xl hover:scale-105 active:scale-95 transition-transform cursor-pointer bg-transparent border-0" title="点我发泄一下">
           <svg width="46" height="46" viewBox="0 0 120 120" fill="none" aria-hidden="true">
-            <circle cx="60" cy="64" r="44" fill="#FF5E1A" stroke="#141414" stroke-width="5"/>
-            <path d="M84 30 C87 35 87 35 92 33 M81 36 C85 39 85 39 83 44" stroke="#B80000" stroke-width="4" stroke-linecap="round"/>
-            <path d="M32 48 L53 56 M88 48 L67 56" stroke="#141414" stroke-width="6" stroke-linecap="round"/>
-            <circle cx="44" cy="63" r="6" fill="#fff" stroke="#141414" stroke-width="3"/><circle cx="46" cy="63" r="2.5" fill="#141414"/>
-            <circle cx="76" cy="63" r="6" fill="#fff" stroke="#141414" stroke-width="3"/><circle cx="74" cy="63" r="2.5" fill="#141414"/>
-            <rect x="37" y="78" width="46" height="15" rx="6" fill="#fff" stroke="#141414" stroke-width="4"/>
-            <path d="M49 78 V93 M60 78 V93 M71 78 V93" stroke="#141414" stroke-width="3"/>
+            <defs>
+              <g id="widgetBean1">
+                <circle cx="60" cy="64" r="44" fill="#FFDC54" stroke="#141414" stroke-width="5"/>
+                <g fill="none" stroke="#141414" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round">
+                  <ellipse cx="34" cy="70" rx="7" ry="4" fill="#FFA75D" stroke="none"/>
+                  <ellipse cx="86" cy="70" rx="7" ry="4" fill="#FFA75D" stroke="none"/>
+                  <path d="M34 61 Q43 49 52 61 M68 61 Q77 49 86 61 M45 73 Q60 78 75 73 Q69 88 60 88 Q51 88 45 73Z" fill="#fff"/>
+                </g>
+              </g>
+              <g id="widgetBean2">
+                <circle cx="60" cy="64" r="44" fill="#FFC44B" stroke="#141414" stroke-width="5"/>
+                <g fill="none" stroke="#141414" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M33 54 L51 50 M69 54 Q78 52 86 57 M48 79 L72 77" />
+                  <circle cx="43" cy="63" r="3" fill="#141414"/>
+                  <circle cx="77" cy="63" r="3" fill="#141414"/>
+                </g>
+              </g>
+              <g id="widgetBean3">
+                <circle cx="60" cy="64" r="44" fill="#FF9037" stroke="#141414" stroke-width="5"/>
+                <g fill="none" stroke="#141414" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M32 51 L53 60 M88 51 L67 60 M47 82 Q60 72 73 82" stroke-width="5"/>
+                  <ellipse cx="43" cy="64" rx="3" ry="3.5" fill="#141414"/>
+                  <ellipse cx="77" cy="64" rx="3" ry="3.5" fill="#141414"/>
+                </g>
+              </g>
+              <g id="widgetBean4">
+                <circle cx="60" cy="64" r="44" fill="#FF5E1A" stroke="#141414" stroke-width="5"/>
+                <g fill="none" stroke="#141414" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M84 30 C87 35 87 35 92 33 M81 36 C85 39 85 39 83 44" stroke="#B80000" stroke-width="4"/>
+                  <path d="M32 48 L53 56 M88 48 L67 56" stroke-width="6"/>
+                  <circle cx="44" cy="63" r="6" fill="#fff"/>
+                  <circle cx="76" cy="63" r="6" fill="#fff"/>
+                  <circle cx="46" cy="63" r="2.5" fill="#141414"/>
+                  <circle cx="74" cy="63" r="2.5" fill="#141414"/>
+                  <rect x="37" y="78" width="46" height="15" rx="6" fill="#fff" stroke-width="4"/>
+                  <path d="M49 78 V93 M60 78 V93 M71 78 V93"/>
+                </g>
+              </g>
+              <g id="widgetBean5">
+                <circle cx="60" cy="64" r="44" fill="#F2372C" stroke="#141414" stroke-width="5"/>
+                <g fill="none" stroke="#141414" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M26 20 L20 13 M94 20 L100 13 M16 33 L8 30 M104 33 L112 30" stroke-width="4.2"/>
+                  <path d="M29 47 L53 59 M91 47 L67 59" stroke-width="7"/>
+                  <path d="M33 61 L53 64 Q47 74 38 69Z M87 61 L67 64 Q73 74 82 69Z" fill="#fff"/>
+                  <circle cx="45" cy="65" r="2.3" fill="#141414"/>
+                  <circle cx="75" cy="65" r="2.3" fill="#141414"/>
+                  <path d="M40 84 Q43 73 60 73 Q77 73 80 84 L74 98 H46Z" fill="#381414" stroke-width="4"/>
+                  <path d="M44 80 Q60 72 76 80 L74 85 H46Z" fill="#fff" stroke="none"/>
+                  <path d="M51 95 Q60 87 69 95" fill="#FF7770" stroke="none"/>
+                </g>
+              </g>
+              <g id="widgetBeanNeutral">
+                <circle cx="60" cy="64" r="44" fill="#EAE6DD" stroke="#141414" stroke-width="5"/>
+                <g fill="none" stroke="#141414" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="45" cy="62" r="3" fill="#141414"/>
+                  <circle cx="75" cy="62" r="3" fill="#141414"/>
+                  <path d="M51 78 H69"/>
+                </g>
+              </g>
+            </defs>
+            <use data-widget-bean href="#widgetBeanNeutral"/>
           </svg>
         </button>
       </div>

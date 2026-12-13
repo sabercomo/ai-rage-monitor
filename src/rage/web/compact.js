@@ -9,6 +9,7 @@
   const tauri = window.__TAURI__?.event;
   const pinned = R.params.get("pinned") === "1";
   const moods = [...document.querySelectorAll(".widget-mood-btn")];
+  const beans = document.querySelectorAll("[data-widget-bean]");
   const scan = $("#widgetScanTime");
   let summary;
   let previewTimer;
@@ -43,11 +44,16 @@
     if (gauge) gauge.style.visibility = index === null ? "hidden" : "visible";
     $("#needle")?.style.setProperty("--bearing", `${(index || 0) * 1.8 - 90}deg`);
 
-    moods.forEach((button) => {
+    let beanFace = "Neutral";
+    moods.forEach((button, i) => {
       const selected = index !== null && R.levelFor(Number(button.dataset.moodScore)).simple === lvl;
       button.classList.toggle("active", selected);
       button.setAttribute("aria-pressed", String(selected));
+      if (selected) beanFace = i + 1;
     });
+    // A known zero count can still be too small a sample for the index.
+    if (!preview && summary.human_messages > 0 && summary.events === 0) beanFace = 1;
+    beans.forEach((bean) => bean.setAttribute("href", `#widgetBean${beanFace}`));
 
     const sub = $("#widgetScoreSub");
     sub.textContent = preview ? "档位预览 · 即将恢复" : m.brief;
