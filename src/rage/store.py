@@ -38,6 +38,92 @@ def default_lexicon_path() -> Path:
     return default_db_path().parent / "lexicon_user.json"
 
 
+DEFAULT_PREFS: dict[str, object] = {
+    "default_range": "7d",
+    "remember_last": False,
+    "last_range": "7d",
+    "menubar_badge": "7d",
+}
+VALID_DEFAULT_RANGES = ("today", "7d", "30d", "90d", "all")
+VALID_MENUBAR_BADGES = ("7d", "today", "follow")
+
+
+def default_prefs_path(db_path: str | Path | None = None) -> Path:
+    override = (os.environ.get("RAGE_PREFS") or "").strip()
+    if override:
+        return Path(override).expanduser()
+    if db_path is not None:
+        return Path(db_path).expanduser().parent / "prefs.json"
+    return default_db_path().parent / "prefs.json"
+
+
+def _sanitize_prefs(raw: object, base: dict[str, object] | None = None) -> dict[str, object]:
+    result = dict(base or DEFAULT_PREFS)
+    if not isinstance(raw, dict):
+        return result
+    default_range = raw.get("default_range")
+    if isinstance(default_range, str) and default_range in VALID_DEFAULT_RANGES:
+        result["default_range"] = default_range
+    last_range = raw.get("last_range")
+    if isinstance(last_range, str) and last_range in VALID_DEFAULT_RANGES:
+        result["last_range"] = last_range
+    remember = raw.get("remember_last")
+    if isinstance(remember, bool):
+        result["remember_last"] = remember
+    badge = raw.get("menubar_badge")
+    if isinstance(badge, str) and badge in VALID_MENUBAR_BADGES:
+        result["menubar_badge"] = badge
+    return result
+
+
+def load_prefs(path: str | Path | None = None) -> dict[str, object]:
+    target = Path(path).expanduser() if path is not None else default_prefs_path()
+    try:
+        raw = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return dict(DEFAULT_PREFS)
+    return _sanitize_prefs(raw)
+
+
+def save_prefs(updates: dict[str, object], path: str | Path | None = None) -> dict[str, object]:
+    if not isinstance(updates, dict):
+        raise ValueError("偏好设置必须是 JSON 对象。")
+    allowed = set(DEFAULT_PREFS)
+    unknown = set(updates) - allowed
+    if unknown:
+        raise ValueError(f"未知偏好项：{', '.join(sorted(unknown))}")
+    if "default_range" in updates and updates["default_range"] not in VALID_DEFAULT_RANGES:
+        raise ValueError("默认统计周期仅支持 today / 7d / 30d / 90d / all。")
+    if "last_range" in updates and updates["last_range"] not in VALID_DEFAULT_RANGES:
+        raise ValueError("上次周期仅支持 today / 7d / 30d / 90d / all。")
+    if "remember_last" in updates and not isinstance(updates["remember_last"], bool):
+        raise ValueError("remember_last 必须是布尔值。")
+    if "menubar_badge" in updates and updates["menubar_badge"] not in VALID_MENUBAR_BADGES:
+        raise ValueError("角标口径仅支持 7d / today / follow。")
+
+    target = Path(path).expanduser() if path is not None else default_prefs_path()
+    merged = _sanitize_prefs(updates, base=load_prefs(target))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temp = target.with_suffix(".tmp")
+    temp.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        os.chmod(temp, 0o600)
+    except OSError:
+        pass
+    os.replace(temp, target)
+    return merged
+
+
+def resolve_badge_range(prefs: dict[str, object] | None = None) -> str:
+    data = _sanitize_prefs(prefs or DEFAULT_PREFS)
+    badge = str(data.get("menubar_badge") or "7d")
+    if badge == "today":
+        return "today"
+    if badge == "follow":
+        return str(data["default_range"])
+    return "7d"
+
+
 def connect(path: str | Path) -> sqlite3.Connection:
     path = Path(path).expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)

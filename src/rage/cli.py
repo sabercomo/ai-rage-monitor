@@ -169,16 +169,35 @@ def _cmd_stats(args: argparse.Namespace) -> int:
         return 2
     conn = store.connect(db_path)
     lex = _lexicon_for(args.lexicon)
-    source = _normalize_source(args.source) if args.source else None
-    days = None if args.all else args.days
-    data = summary(
-        conn,
-        days=days,
-        source=source,
-        labels=lex.labels,
-        min_model_n=args.min_model_n,
-        top_n=args.top,
+    sources = (
+        [_normalize_source(item) for item in args.source.split(",") if item.strip()]
+        if args.source
+        else None
     )
+    range_key = None
+    days = None if args.all else args.days
+    if args.date_from or args.date_to:
+        range_key = "custom"
+        days = None
+    elif args.today:
+        range_key = "today"
+        days = None
+    try:
+        data = summary(
+            conn,
+            days=days,
+            sources=sources,
+            range_key=range_key,
+            date_from=args.date_from,
+            date_to=args.date_to,
+            labels=lex.labels,
+            min_model_n=args.min_model_n,
+            top_n=args.top,
+        )
+    except ValueError as exc:
+        conn.close()
+        print(f"参数错误：{exc}", file=sys.stderr)
+        return 2
     conn.close()
     if args.json:
         print(json.dumps(data, ensure_ascii=False, indent=2))
@@ -485,8 +504,11 @@ def build_parser() -> argparse.ArgumentParser:
     stats = sub.add_parser("stats", help="查看破防报告")
     stats.add_argument("--db", type=Path, help="SQLite 路径")
     stats.add_argument("--days", type=int, default=30, help="统计最近多少天（默认 30）")
+    stats.add_argument("--today", action="store_true", help="只统计今天（本地自然日）")
+    stats.add_argument("--from", dest="date_from", help="自定义开始日期（YYYY-MM-DD）")
+    stats.add_argument("--to", dest="date_to", help="自定义结束日期（YYYY-MM-DD）")
     stats.add_argument("--all", action="store_true", help="统计全部历史")
-    stats.add_argument("--source", help="只看某个来源：claude_code,codex,claude_ai,chatgpt")
+    stats.add_argument("--source", help="只看某些来源（逗号分隔）：claude_code,codex,antigravity,claude_ai,chatgpt,magpie")
     stats.add_argument("--min-model-n", type=int, default=50, help="模型上榜最少消息数")
     stats.add_argument("--top", type=int, default=5, help="案发现场条数")
     stats.add_argument("--lexicon", type=Path, help="整份替换内置词库 JSON（用于类别标签；默认自动叠加用户词库）")

@@ -38,11 +38,13 @@ def _period_days(period: str | None) -> int | None:
     value = (period or "7d").strip().lower()
     if value in {"all", "0"}:
         return None
+    if value == "today":
+        return 1
     if value.endswith("d") and value[:-1].isdigit():
         return int(value[:-1])
     if value.isdigit():
         return int(value)
-    raise ValueError(f"无法识别的周期：{period}（用 7d / 30d / all）")
+    raise ValueError(f"无法识别的周期：{period}（用 today / 7d / 30d / 90d / all）")
 
 
 def _labels() -> dict[str, str]:
@@ -54,16 +56,40 @@ def _connect() -> Any:
 
 
 def tool_summary(args: dict[str, Any]) -> dict[str, Any]:
+    raw_sources = args.get("sources")
+    if isinstance(raw_sources, str):
+        sources = [s.strip() for s in raw_sources.split(",") if s.strip()]
+    elif isinstance(raw_sources, list):
+        sources = [str(s).strip() for s in raw_sources if str(s).strip()]
+    else:
+        sources = None
+    date_from = str(args.get("date_from") or "").strip() or None
+    date_to = str(args.get("date_to") or "").strip() or None
+    period = str(args.get("period") or "").strip() or None
     conn = _connect()
     try:
-        data = build_summary(
-            conn,
-            days=_period_days(args.get("period")),
-            source=args.get("source") or None,
-            labels=_labels(),
-            min_model_n=int(args.get("min_model_n") or 50),
-            top_n=int(args.get("top_cases") or 5),
-        )
+        if date_from or date_to or (period and period.lower() == "today"):
+            data = build_summary(
+                conn,
+                range_key="custom" if (date_from or date_to) else "today",
+                date_from=date_from,
+                date_to=date_to,
+                source=args.get("source") or None,
+                sources=sources,
+                labels=_labels(),
+                min_model_n=int(args.get("min_model_n") or 50),
+                top_n=int(args.get("top_cases") or 5),
+            )
+        else:
+            data = build_summary(
+                conn,
+                days=_period_days(period),
+                source=args.get("source") or None,
+                sources=sources,
+                labels=_labels(),
+                min_model_n=int(args.get("min_model_n") or 50),
+                top_n=int(args.get("top_cases") or 5),
+            )
     finally:
         conn.close()
     return data
@@ -228,10 +254,20 @@ TOOLS: dict[str, dict[str, Any]] = {
         "inputSchema": {
             "type": "object",
             "properties": {
-                "period": {"type": "string", "description": "7d / 30d / 90d / all，默认 7d"},
+                "period": {"type": "string", "description": "today / 7d / 30d / 90d / all，默认 7d"},
+                "date_from": {"type": "string", "description": "自定义开始日期（YYYY-MM-DD）"},
+                "date_to": {"type": "string", "description": "自定义结束日期（YYYY-MM-DD）"},
                 "source": {
                     "type": "string",
-                    "enum": ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt"],
+                    "enum": ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt", "magpie"],
+                },
+                "sources": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt", "magpie"],
+                    },
+                    "description": "多选数据来源数组，留空表示全部来源",
                 },
                 "min_model_n": {"type": "integer", "minimum": 1, "default": 50},
                 "top_cases": {"type": "integer", "minimum": 0, "maximum": 20, "default": 5},

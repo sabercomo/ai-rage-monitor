@@ -97,6 +97,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             panelController?.hide()
         case "openReport":
             showReport(url: nil)
+        case "prefsChanged":
+            refreshScore()
+        case "quit":
+            quit()
         default:
             break
         }
@@ -126,7 +130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         if reportController == nil {
-            reportController = ReportWindowController()
+            let controller = ReportWindowController()
+            controller.web.onAction = { [weak self] action, _ in self?.handle(action: action) }
+            reportController = controller
         }
         let target = url ?? runtime.url(path: "/report", query: ["style": style])
         reportController?.show(url: target)
@@ -136,26 +142,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let runtime = runtime ?? RuntimeManager.shared.loadRuntime() else { return }
         self.runtime = runtime
         var request = URLRequest(url: runtime.url(path: "/api/summary", query: [
-            "compact": "1", "period": "7d", "top_cases": "1",
+            "compact": "1", "badge": "1", "top_cases": "1",
         ]))
         request.timeoutInterval = 3
         URLSession.shared.dataTask(with: request) { [weak self] data, _, _ in
             guard
                 let data,
-                let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                let raw = object["index"] as? NSNumber
+                let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             else { return }
-            let score = Int((raw.doubleValue).rounded())
-            DispatchQueue.main.async { self?.applyScore(score) }
+            let periodLabel = (object["period_label"] as? String) ?? "近 7 天"
+            let humanMessages = (object["human_messages"] as? NSNumber)?.intValue ?? 0
+            let events = (object["events"] as? NSNumber)?.intValue ?? 0
+            let rate = (object["rate"] as? NSNumber)?.doubleValue ?? 0.0
+            let periodIndex = (object["period_index"] as? NSNumber)?.doubleValue
+            let legacyIndex = object["period_index"] == nil ? (object["index"] as? NSNumber)?.doubleValue : nil
+            let resolvedIndex = periodIndex ?? legacyIndex
+            DispatchQueue.main.async {
+                self?.applyBadge(
+                    score: resolvedIndex.map { Int($0.rounded()) },
+                    periodLabel: periodLabel,
+                    humanMessages: humanMessages,
+                    events: events,
+                    rate: rate
+                )
+            }
         }.resume()
     }
 
-    private func applyScore(_ score: Int) {
+    private func applyBadge(score: Int?, periodLabel: String, humanMessages: Int, events: Int, rate: Double) {
         lastScore = score
         guard let button = statusItem.button else { return }
         button.image = BeanIcon.image(score: score)
-        button.title = " \(score)"
-        button.toolTip = "AI Rage Monitor · 本周破防指数 \(score)"
+        if let score {
+            button.title = " \(score)"
+            button.toolTip = "AI Rage Monitor · \(periodLabel)破防指数 \(score)"
+        } else if humanMessages == 0 {
+            button.title = " —"
+            button.toolTip = "AI Rage Monitor · \(periodLabel)暂无记录"
+        } else if humanMessages < 5 {
+            button.title = " \(events)次"
+            button.toolTip = "AI Rage Monitor · \(periodLabel)样本不足（\(humanMessages) 条 / \(events) 次破防）"
+        } else {
+            let formatted = String(format: "%.1f", rate)
+            button.title = " \(formatted)%"
+            button.toolTip = "AI Rage Monitor · \(periodLabel)破防率 \(formatted)%"
+        }
     }
 
     private func showMenu() {

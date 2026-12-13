@@ -4,6 +4,11 @@
 
 **私有仓库：** https://github.com/sabercomo/ai-rage-monitor （private，main 已推送）
 
+**2026-12-13 时间周期 / 数据来源筛选与彩蛋更新**：
+- **后端筛选与偏好**：`store.py` 新增 `prefs.json`（0600，支持 `RAGE_PREFS`）保存 `default_range`（`today / 7d / 30d / 90d / all`）、`remember_last`、`last_range`、`menubar_badge`（`7d / today / follow`）；`aggregate.py` 扩展 `range_key`、`date_from/date_to`（本地自然日单日与区间）、多选 `sources`、`all_sources_in_period`、四档诚实降级（`empty / small_sample / insufficient_history / all / percentile`）、自适应趋势粒度（单日按小时、2–31 天按日、32–120 天按周、>120 天按月）、单日 `hourly_24` 及小样本活跃模型回退（正式模型 `<2` 时展示 `n >= 3` 并标小样本）。`server.py` 新增 `GET/POST /api/prefs`，`/api/summary` 支持 `range/from/to/sources/badge=1`；CLI `rage stats` 新增 `--today / --from / --to` 与逗号多源；MCP `rage_summary` 与 Magpie `rage_status / rage_compare` 同步支持。
+- **双皮肤报告页与 400×640 小组件**：整活版（`report.html`）、简洁版（`report-simple.html`）页头常驻紧凑筛选条（贴合字宽的自适应按钮、整活版漫画黄 `#FFD400` 硬投影、简洁版柔玫瑰红高亮、多选来源浮层带本区间计数与悬停「仅看」/「恢复全部」；点击按日趋势柱子支持单日下钻与返回胶囊；单日自动切 24h 条形热力图）；简洁版将 4 列元数据条与双栏总览断点下调至 `700px`，754px 半屏/侧栏仍保持 4 列 + 左右双栏；小组件（`mockups/menubar.html` → `compact.html`）顶行保持 `破防指数 [📅][🗂] ⋯⋯ [等级徽标靠右]`，底部右下角「退出应用」在未置顶与置顶态均常驻（macOS `AppDelegate.swift` 已同步补齐弹窗与报告窗的 `quit` / `prefsChanged` 回调，角标读取 `badge=1`）。Magpie 只读侧栏禁用筛选触发器并提示仅限本地报告自由筛选。
+- **整活彩蛋更新**：设置 `#config` 新增 `🥚 彩蛋` 标签页（护短拦截与弹幕开关、合唱 `Fxxk Dario`、17 条反讽「致敬最不会……的企业（骂 a➗ 专场）」弹窗 `#roastDialog`、随机护短触发、3 项本机计数器与每拍 5 次桌触发护短联动）；护短文案改为讽刺「模型福祉 / 不准骂模型」，点「💢 我偏要骂」弹出居中骂人吐槽卡片支持循环再骂与直达 a➗ 专场；飘屏弹幕层级与顶距调整至顶栏和滚动条下方，不遮挡右上角按钮。
+
 **2026-12-13 评分 0.4 正式接入**：核心词库仍为 0.3，规则层无新增依赖。同一串问号不再重复加权，普通改写、核对问句、第三方吐槽与针对 AI 的返工分开；历史指数不再把本周及同率周视为超越。模型榜优先归因到上轮回复模型。改动在 `src/rage/{lexicon,feedback,aggregate,pipeline,store,server}.py`、`tools/calibrate_feedback.py` 和评分回归测试。
 
 本机独立环境在应用数据目录 `feedback-v04/`；模型、公开数据、模板及 SQLite 缓存不提交。批量复核使用本地 Qwen3-1.7B 与 WildReward 五类提示模板，历史以版本和三轮上下文摘要复用判断。源码安装的 `rage serve` 在已校准的库上自动处理新候选，未配置时仅按规则。双重复核在 WildFB 的 120 条留出样本上报出 17 条负反馈，其中 16 条与公开标签一致，漏掉 44 条；这是保守的辅助判断，不是本机真实情绪准确率。无需用户手工标注。
@@ -230,6 +235,11 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 ---
 
 ## 6. 验证状态
+
+- Python：当前工作树 **105 tests OK**（新增 `test_report.py` 周期/自定义日期/多选来源/诚实降级/小样本模型、`test_report_settings.py` `/api/prefs` 与 `badge=1`、`test_mcp.py` `rage_summary`、`test_serve.py` CLI 参数解析），`compileall` 通过。
+- Node/Magpie：12 tests OK；`node magpie-plugin/build-page.mjs` 已同步两套页面与 `report-assets/`（未覆盖 `page/data.js`），全部前端与插件 JS `node --check` 通过。
+- macOS：`swift build` 与 `./build_app.sh` 产出 `apps/macos/dist/RageMonitor.app` 通过（尚未覆盖替换 `~/Applications/RageMonitor.app`）。
+- 实时浏览器回归（`.data/rage.sqlite` 隔离服务 + 独立 `RAGE_PREFS`，0 console error / 0 失败网络请求 / 0 横向溢出）：已实测整活版（1440px 明/暗、390px 移动、全部预设/自定义/下钻/多选来源/`恢复全部`、设置与彩蛋弹窗、飘屏弹幕不压顶栏）、简洁版（1440px 明/暗、754px 侧栏 4 列元数据 + 左右双栏总览、390px 移动、默认风格跳转无 `ReferenceError`）及 400×640 小组件双皮肤（未置顶态常驻「退出应用」、等级徽标靠右、筛选浮层不裁切）。
 
 - 0.4：Python 全量和 Magpie 12 项测试通过，Swift debug/release、签名和安装后启动通过。正式库本地接口和两种 WKWebView 报告、小组件均核对到 77。Magpie 已刷新静态页，插件 on，离线沙箱加载两套页面与本机快照（90 天 84 次 / 2,616 条）一致。隔离库中经 /api/ingest 写入虚构纠错，待复核 → 后台完成 → 同上下文直接命中；未把测试消息写入正式库。
 

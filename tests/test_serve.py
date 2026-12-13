@@ -32,6 +32,17 @@ class ServeConfigTests(unittest.TestCase):
         with patch.dict(os.environ, {"RAGE_DB": "/tmp/rage-custom.sqlite"}, clear=False):
             self.assertEqual(store.default_db_path(), Path("/tmp/rage-custom.sqlite").expanduser())
 
+    def test_stats_time_and_multi_source_flags(self):
+        parser = build_parser()
+        today_args = parser.parse_args(["stats", "--today"])
+        self.assertTrue(today_args.today)
+        custom_args = parser.parse_args(
+            ["stats", "--from", "2026-12-01", "--to", "2026-12-10", "--source", "claude_code,codex"]
+        )
+        self.assertEqual(custom_args.date_from, "2026-12-01")
+        self.assertEqual(custom_args.date_to, "2026-12-10")
+        self.assertEqual(custom_args.source, "claude_code,codex")
+
 
 if __name__ == "__main__":
     unittest.main()

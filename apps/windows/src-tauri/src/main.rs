@@ -79,6 +79,12 @@ fn main() {
                             .map(str::to_string);
                         show_report(&handle, url);
                     }
+                    "prefsChanged" => {
+                        let app_handle = handle.clone();
+                        thread::spawn(move || {
+                            let _ = refresh_score(&app_handle);
+                        });
+                    }
                     _ => {}
                 }
             });
@@ -306,22 +312,45 @@ fn toggle_autostart(app: &AppHandle) {
 fn refresh_score(app: &AppHandle) -> Option<i64> {
     let runtime = app.state::<AppState>().runtime.lock().unwrap().clone()?;
     let path = format!(
-        "/api/summary?compact=1&period=7d&top_cases=1&token={}",
+        "/api/summary?compact=1&badge=1&top_cases=1&token={}",
         runtime.token
     );
     let body = http_request(runtime.port, "GET", &path, None)?;
     let value: Value = serde_json::from_str(&body).ok()?;
-    let score = value
-        .get("index")
-        .and_then(Value::as_f64)
-        .unwrap_or(0.0)
-        .round() as i64;
+    let period_label = value
+        .get("period_label")
+        .and_then(Value::as_str)
+        .unwrap_or("近 7 天");
+    let human_messages = value
+        .get("human_messages")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let events = value.get("events").and_then(Value::as_i64).unwrap_or(0);
+    let rate = value.get("rate").and_then(Value::as_f64).unwrap_or(0.0);
+    let score = if value.get("period_index").is_some() {
+        value
+            .get("period_index")
+            .and_then(Value::as_f64)
+            .map(|v| v.round() as i64)
+    } else {
+        value
+            .get("index")
+            .and_then(Value::as_f64)
+            .map(|v| v.round() as i64)
+    };
     if let Some(tray) = app.tray_by_id("main") {
-        let _ = tray.set_icon(Some(tray_image(Some(score))));
-        let tooltip = format!("AI Rage Monitor · 本周破防指数 {score}");
+        let _ = tray.set_icon(Some(tray_image(score)));
+        let tooltip = match score {
+            Some(s) => format!("AI Rage Monitor · {period_label}破防指数 {s}"),
+            None if human_messages == 0 => format!("AI Rage Monitor · {period_label}暂无记录"),
+            None if human_messages < 5 => {
+                format!("AI Rage Monitor · {period_label}样本不足（{human_messages} 条 / {events} 次破防）")
+            }
+            None => format!("AI Rage Monitor · {period_label}破防率 {rate:.1}%"),
+        };
         let _ = tray.set_tooltip(Some(tooltip.as_str()));
     }
-    Some(score)
+    score
 }
 
 fn resolve_runtime(app: &AppHandle) -> Option<Runtime> {

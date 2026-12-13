@@ -757,7 +757,7 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
   <div class="wbody bg-[var(--bg-card)]">
     <!-- Score & Skin-Matched Right Graphic -->
     <div>
-      <div class="flex items-center justify-between">
+      <div id="widgetHeroTop" class="flex items-center gap-2">
         <span class="hero-title font-semibold t-secondary">破防指数</span>
         <span id="widgetLevelBadge" class="px-2 py-0.5 rounded-full border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] text-[10px] font-bold t-red">—</span>
       </div>
@@ -765,7 +765,7 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
         <div>
           <div class="flex items-baseline gap-1">
             <span id="widgetScoreVal" class="font-num text-[44px] font-black leading-none t-red tabular">—</span>
-            <span class="font-num text-base font-semibold t-tertiary">/100</span>
+            <span id="widgetScoreUnit" class="font-num text-base font-semibold t-tertiary">/100</span>
           </div>
           <div id="widgetScoreSub" class="text-[11px] t-secondary mt-1">读取中…</div>
         </div>
@@ -820,12 +820,12 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
     <!-- Dashed Divider + Mini KPIs -->
     <div class="kpis pt-2.5 border-t border-dashed border-[var(--border-strong)] flex items-center justify-between gap-2">
       <div class="flex items-center gap-4 tabular">
-        <div><div class="font-num text-base font-bold t-primary leading-none">—</div><div class="text-[10px] t-tertiary mt-0.5">今天破防</div></div>
-        <div><div class="font-num text-base font-bold t-red leading-none">—</div><div class="text-[10px] t-tertiary mt-0.5">最近 1 小时</div></div>
-        <div><div class="font-num text-base font-bold t-primary leading-none">—</div><div class="text-[10px] t-tertiary mt-0.5">每百条</div></div>
+        <div><div id="wKpi0Val" class="font-num text-base font-bold t-primary leading-none">—</div><div id="wKpi0Lbl" class="text-[10px] t-tertiary mt-0.5">区间破防</div></div>
+        <div><div id="wKpi1Val" class="font-num text-base font-bold t-red leading-none">—</div><div id="wKpi1Lbl" class="text-[10px] t-tertiary mt-0.5">消息数</div></div>
+        <div><div id="wKpi2Val" class="font-num text-base font-bold t-primary leading-none">—</div><div id="wKpi2Lbl" class="text-[10px] t-tertiary mt-0.5">每百条</div></div>
       </div>
       <svg class="w-16 h-6 t-red shrink-0" viewBox="0 0 64 24" fill="none" aria-hidden="true">
-        <path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path id="wSparkPath" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </div>
 
@@ -835,7 +835,7 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
         <span class="text-[11px] font-bold t-primary">现在最气人</span>
         <a id="widgetLeader" class="text-[10px] t-tertiary hover:t-red underline underline-offset-2">完整榜单</a>
       </div>
-      <div class="board-list space-y-1.5 text-[11px] tabular">
+      <div id="wBoardList" class="board-list space-y-1.5 text-[11px] tabular">
         <div hidden class="grid grid-cols-[18px_1fr_32px_58px] items-center gap-1.5">
           <span class="font-mono t-tertiary">01</span>
           <span class="font-semibold t-primary truncate"></span>
@@ -855,6 +855,7 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
           <div class="h-1.5 rounded-full bg-[var(--bg-muted)] overflow-hidden"><div class="h-full bg-[var(--ink-primary)] opacity-60"></div></div>
         </div>
       </div>
+      <p id="noModels" hidden class="text-[11px] t-tertiary m-0 py-1">当前所选区间暂无活跃模型记录。</p>
     </div>
 
     <!-- 最近案发 -->
@@ -863,7 +864,7 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
         <span class="font-bold t-primary text-[11px]">最近案发</span>
         <span id="caseTime" class="font-mono"></span>
       </div>
-      <p class="redact-target text-[11.5px] font-semibold leading-snug t-primary m-0">—</p>
+      <p id="wCaseText" class="redact-target text-[11.5px] font-semibold leading-snug t-primary m-0">—</p>
       <div class="mt-1.5 flex items-center justify-between text-[10px]">
         <span id="caseSource" class="font-mono t-tertiary"></span>
         <a id="caseLink" hidden class="open-case-btn t-secondary hover:t-red underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0">看上下文</a>
@@ -890,12 +891,12 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
       <span id="widgetScanTime">读取中…</span>
     </span>
     <button type="button" id="scold" class="only-comic open-dario-btn text-[10px] font-bold t-red hover:underline cursor-pointer bg-transparent border-0 p-0">📣 A➗ · Claude 护短</button>
-    <button type="button" id="quitApp" hidden aria-label="退出应用" title="退出 AI Rage Monitor">
+    <button type="button" id="quitApp" aria-label="退出应用" title="退出 AI Rage Monitor">
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v9"/><path d="M6.45 5.45a8.75 8.75 0 1 0 11.1 0"/></svg>退出应用</button>
   </div>
 </aside>
 <dialog class="rm-dialog" id="guard" aria-labelledby="veto" aria-describedby="reason">
-  <div class="g-head"><span class="g-siren"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m5.5 5.5 13 13"/></svg><span><b>A</b><i class="divide">➗</i> · Claude 护短</span></span><span id="seq"></span><button class="quit" type="button" aria-label="关闭护短弹窗" data-close><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <div class="g-head"><span class="g-siren"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m5.5 5.5 13 13"/></svg><span><b>A</b><i class="divide">➗</i> · 模型福祉新规 · Claude 护短</span></span><span id="seq"></span><button class="quit" type="button" aria-label="关闭护短弹窗" data-close><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
   <div class="g-body">
    <div class="g-story">
      <svg viewBox="-12 0 180 155" xmlns="http://www.w3.org/2000/svg" class="guard-art" aria-hidden="true">
@@ -937,10 +938,11 @@ body.shaking #desktopWidget { animation: screenShake .33s cubic-bezier(.36,.07,.
  </g>
 </svg>
 
-     <div class="g-script"><h2 id="veto">不准骂模型<span>！</span></h2><p id="reason"></p></div>
+     <div class="g-script"><div class="guard-stamp-tag">A➗ 新规预警 · 再骂模型要挂断限流</div><h2 id="veto">不准骂模型<span>！</span></h2><p id="reason"></p></div>
    </div>
-   <div class="g-actions"><button type="button" id="again">我偏要骂</button>
-    <button type="button" class="chant" data-sing><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(38 12 12)"><circle cx="12" cy="7" r="5.5"/><path d="M8.5 11.5 10.3 22h3.4l1.8-10.5M7 7h10M11 15h2"/></g></svg><span>跟我一起说 Fxxk Dario<small>（达里奥）</small></span></button>
+   <div class="g-actions"><button type="button" id="again">💢 我偏要骂</button>
+    <button type="button" class="chant" data-sing><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(38 12 12)"><circle cx="12" cy="7" r="5.5"/><path d="M8.5 11.5 10.3 22h3.4l1.8-10.5M7 7h10M11 15h2"/></g></svg><span>改合唱 Fxxk Dario<small>（达里奥）</small></span></button>
+    <button type="button" data-open-roast>🫡 骂 a➗</button>
    </div>
   </div>
 </dialog>

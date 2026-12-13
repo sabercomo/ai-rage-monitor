@@ -90,6 +90,31 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(payload["human_messages"], 9)
         self.assertEqual(payload["events"], 0)
 
+    def test_summary_supports_today_custom_dates_and_sources(self):
+        _, today = _call(self.server, 30, "rage_summary", {"period": "today"})
+        self.assertEqual(today["range_key"], "today")
+        self.assertEqual(today["series_unit"], "小时")
+
+        _, filtered = _call(
+            self.server,
+            31,
+            "rage_summary",
+            {"period": "all", "sources": ["claude_code", "codex"]},
+        )
+        self.assertEqual(filtered["selected_sources"], ["claude_code", "codex"])
+        self.assertEqual(filtered["human_messages"], 5)
+        self.assertTrue(any(s["source"] == "claude_ai" for s in filtered["all_sources_in_period"]))
+
+        _, custom = _call(
+            self.server,
+            32,
+            "rage_summary",
+            {"date_from": "2026-01-01", "date_to": "2026-12-31"},
+        )
+        self.assertEqual(custom["range_key"], "custom")
+        self.assertEqual(custom["date_from"], "2026-01-01")
+        self.assertEqual(custom["date_to"], "2026-12-31")
+
     def test_search_and_case(self):
         _, payload = _call(self.server, 4, "rage_search", {"query": "导出按钮"})
         self.assertEqual(payload["count"], 1)

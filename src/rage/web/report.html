@@ -1463,7 +1463,7 @@
     </div>
     <nav class="nav-pills" aria-label="报告目录">
       <a href="#overview" class="active">红温总览</a>
-      <a href="#trend">十二周温度</a>
+      <a href="#trend">破防趋势</a>
       <a href="#leaderboard">赛博通缉榜</a>
       <a href="#composition">血压成分</a>
       <a href="#cases">案发现场</a>
@@ -1508,7 +1508,7 @@
         <p class="dek">一份关于你和机器如何互相消耗的本地记录。</p>
       </div>
       <div class="stamp-box" aria-hidden="true">
-        红温档案<br>第 <span id="stampWeek">—</span> 周
+        红温档案<br><span id="stampWeek">—</span>
       </div>
     </div>
 
@@ -1552,6 +1552,7 @@
             <div class="egg-duo">
              <button id="scold" type="button" aria-haspopup="dialog"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16H2l1-5-2-4 4-1 1-4 5 2 4-2 2 3h5l-1.5 5L22 14l-4 1-2 3-5-1-5 5z"/><path d="M8.2 9h.1m3.4 0h.1m3.4 0h.1" stroke-width="2.8"/></svg>骂模型</button>
              <button class="chant" id="chorus" data-sing type="button" title="跟我一起说 Fxxk Dario（达里奥）！"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(38 12 12)"><circle cx="12" cy="7" r="5.5"/><path d="M8.5 11.5 10.3 22h3.4l1.8-10.5M7 7h10M11 15h2"/></g></svg>合唱 Fxxk Dario</button>
+             <button type="button" id="roastBtn" class="roast-trigger" title="致敬最不会……的企业（骂 a➗ 专场）">🫡 骂 a➗ 专场</button>
             </div>
           </div>
 
@@ -1751,14 +1752,14 @@
     </div>
   </section>
 
-  <!-- 6. 十二周温度 (#trend) -->
+  <!-- 6. 破防趋势 (#trend) -->
   <section id="trend" class="card">
     <div class="sec-head">
       <div class="sec-title-wrap">
-        <h2>📈 十二周温度（血压心电图）</h2>
+        <h2>📈 破防趋势（血压心电图）<span id="drillChipWrap"></span></h2>
         <span id="trendBadge" class="sticker sticker-red">—</span>
       </div>
-      <p>竖虚线标记模型首次使用时间。</p>
+      <p id="scopeTrend">按区间自动切换粒度。</p>
     </div>
 
     <div class="chart-box">
@@ -1783,7 +1784,7 @@
         <h2>🚨 谁最气人（赛博通缉榜）</h2>
         <span class="sticker tilt-l">悬赏通缉</span>
       </div>
-      <p>每 100 条用户消息的破防事件。n ≥ 50 · 95% Wilson 区间</p>
+      <p id="leaderboardNote">每 100 条用户消息的破防事件。n ≥ 50 · 95% Wilson 区间</p>
     </div>
 
     <div class="board-wrap">
@@ -1845,7 +1846,7 @@
       <div class="sec-title-wrap">
         <h2>🌋 破防时刻（高危作息图）</h2>
       </div>
-      <p>周几 × 小时的破防事件数。颜色越深越多，汇总表在下面。</p>
+      <p id="heatmapSub">周几 × 小时的破防事件数。颜色越深越多，汇总表在下面。</p>
     </div>
 
     <div id="peakBanner" class="peak-banner">
@@ -1870,7 +1871,7 @@
         <span>多（核爆）</span>
       </div>
 
-      <details class="heat-details">
+      <details id="heatDetails" class="heat-details">
         <summary>📊 看时段汇总表</summary>
         <div style="overflow-x:auto;">
           <table class="data-table tabular">
@@ -1935,7 +1936,7 @@
 
 
 <dialog class="rm-dialog" id="guard" aria-labelledby="veto" aria-describedby="reason">
-  <div class="g-head"><span class="g-siren"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m5.5 5.5 13 13"/></svg><span><b>A</b><i class="divide">➗</i> · Claude 护短</span></span><span id="seq"></span><button class="quit" type="button" aria-label="关闭护短弹窗" data-close><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <div class="g-head"><span class="g-siren"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m5.5 5.5 13 13"/></svg><span><b>A</b><i class="divide">➗</i> · 模型福祉新规 · Claude 护短</span></span><span id="seq"></span><button class="quit" type="button" aria-label="关闭护短弹窗" data-close><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
   <div class="g-body">
    <div class="g-story">
      <svg viewBox="-12 0 180 155" xmlns="http://www.w3.org/2000/svg" class="guard-art" aria-hidden="true">
@@ -1977,10 +1978,11 @@
  </g>
 </svg>
 
-     <div class="g-script"><h2 id="veto">不准骂模型<span>！</span></h2><p id="reason"></p></div>
+     <div class="g-script"><div class="guard-stamp-tag">A➗ 新规预警 · 再骂模型要挂断限流</div><h2 id="veto">不准骂模型<span>！</span></h2><p id="reason"></p></div>
    </div>
-   <div class="g-actions"><button type="button" id="again">我偏要骂</button>
-    <button type="button" class="chant" data-sing><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(38 12 12)"><circle cx="12" cy="7" r="5.5"/><path d="M8.5 11.5 10.3 22h3.4l1.8-10.5M7 7h10M11 15h2"/></g></svg><span>跟我一起说 Fxxk Dario<small>（达里奥）</small></span></button>
+   <div class="g-actions"><button type="button" id="again">💢 我偏要骂</button>
+    <button type="button" class="chant" data-sing><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(38 12 12)"><circle cx="12" cy="7" r="5.5"/><path d="M8.5 11.5 10.3 22h3.4l1.8-10.5M7 7h10M11 15h2"/></g></svg><span>改合唱 Fxxk Dario<small>（达里奥）</small></span></button>
+    <button type="button" data-open-roast>🫡 骂 a➗</button>
    </div>
   </div>
 </dialog>

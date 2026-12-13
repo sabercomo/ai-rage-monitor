@@ -91,31 +91,44 @@ def _local_midnight_utc() -> datetime:
     return start.astimezone(timezone.utc)
 
 
-def _count_events_since(conn, cutoff: datetime) -> int:
-    row = conn.execute(
-        """
+def _count_events_since(
+    conn,
+    cutoff: datetime,
+    sources: list[str] | None = None,
+) -> int:
+    sql = """
         SELECT COUNT(*) AS n
         FROM scores s JOIN messages m ON m.id = s.message_id
         WHERE s.is_event = 1 AND m.ts >= ?
-        """,
-        (cutoff.isoformat(),),
-    ).fetchone()
+    """
+    args: list[Any] = [cutoff.isoformat()]
+    if sources:
+        placeholders = ",".join("?" for _ in sources)
+        sql += f" AND m.source IN ({placeholders})"
+        args.extend(sources)
+    row = conn.execute(sql, tuple(args)).fetchone()
     return int(row["n"] or 0) if row else 0
 
 
-def _sparkline(conn) -> list[int]:
+def _sparkline(conn, sources: list[str] | None = None) -> list[int]:
     today = _local_midnight_utc()
     values: list[int] = []
+    source_clause = ""
+    source_args: list[Any] = []
+    if sources:
+        placeholders = ",".join("?" for _ in sources)
+        source_clause = f" AND m.source IN ({placeholders})"
+        source_args = list(sources)
     for offset in range(6, -1, -1):
         start = today - timedelta(days=offset)
         end = start + timedelta(days=1)
         row = conn.execute(
-            """
+            f"""
             SELECT COUNT(*) AS n
             FROM scores s JOIN messages m ON m.id = s.message_id
-            WHERE s.is_event = 1 AND m.ts >= ? AND m.ts < ?
+            WHERE s.is_event = 1 AND m.ts >= ? AND m.ts < ?{source_clause}
             """,
-            (start.isoformat(), end.isoformat()),
+            (start.isoformat(), end.isoformat(), *source_args),
         ).fetchone()
         values.append(int(row["n"] or 0) if row else 0)
     return values
@@ -147,34 +160,114 @@ def _previous_week_rate(weeks: list[dict[str, Any]], latest_week: str | None) ->
     return float(ordered[current - 1].get("rate") or 0.0)
 
 
-def compact_summary(conn, *, redact_text: bool = False) -> dict[str, Any]:
+def _parse_sources_param(params: dict[str, str]) -> list[str] | None:
+    raw = params.get("sources") or params.get("source") or ""
+    items: list[str] = []
+    for part in raw.split(","):
+        clean = part.strip().lower().replace("-", "_")
+        if clean and clean != "all" and clean not in items:
+            items.append(clean)
+    return items or None
+
+
+def _parse_summary_scope(params: dict[str, str], db_path: Path) -> dict[str, Any]:
+    date_from = (params.get("from") or params.get("date_from") or "").strip() or None
+    date_to = (params.get("to") or params.get("date_to") or "").strip() or None
+    sources = _parse_sources_param(params)
+    if params.get("badge") in {"1", "true", "yes"}:
+        prefs = store.load_prefs(store.default_prefs_path(db_path))
+        range_key = store.resolve_badge_range(prefs)
+        return {
+            "range_key": range_key,
+            "date_from": None,
+            "date_to": None,
+            "sources": sources,
+            "badge_range": range_key,
+        }
+    range_param = (params.get("range") or params.get("period") or "").strip()
+    if date_from or date_to:
+        return {
+            "range_key": "custom",
+            "date_from": date_from,
+            "date_to": date_to,
+            "sources": sources,
+            "badge_range": None,
+        }
+    default_range = "7d" if params.get("compact") == "1" else "90d"
+    return {
+        "range_key": range_param or default_range,
+        "date_from": None,
+        "date_to": None,
+        "sources": sources,
+        "badge_range": None,
+    }
+
+
+def compact_summary(
+    conn,
+    *,
+    range_key: str = "7d",
+    date_from: str | None = None,
+    date_to: str | None = None,
+    sources: list[str] | None = None,
+    top_n: int = 5,
+    redact_text: bool = False,
+) -> dict[str, Any]:
     labels = Lexicon.load_default().labels
-    data = build_summary(conn, days=7, labels=labels, top_n=5)
+    data = build_summary(
+        conn,
+        range_key=range_key,
+        date_from=date_from,
+        date_to=date_to,
+        sources=sources,
+        labels=labels,
+        top_n=top_n,
+    )
     now = datetime.now(timezone.utc)
-    data["today_events"] = _count_events_since(conn, _local_midnight_utc())
-    data["last_hour_events"] = _count_events_since(conn, now - timedelta(hours=1))
-    data["sparkline"] = _sparkline(conn)
+    data["today_events"] = _count_events_since(conn, _local_midnight_utc(), sources=sources)
+    data["last_hour_events"] = _count_events_since(conn, now - timedelta(hours=1), sources=sources)
+    series = data.get("series") or []
+    data["sparkline"] = (
+        [int(pt.get("events") or 0) for pt in series]
+        if series
+        else _sparkline(conn, sources=sources)
+    )
     previous = _previous_week_rate(data.get("weekly") or [], data.get("latest_week"))
     data["previous_week_rate"] = previous
-    data["delta_rate"] = (
-        round(float(data.get("latest_week_rate") or 0.0) - previous, 2)
-        if previous is not None
-        else None
-    )
-    data["latest_case"] = _latest_case(conn)
+    prev_obj = data.get("previous")
+    if prev_obj and prev_obj.get("human_messages"):
+        data["delta_rate"] = round(float(data.get("rate") or 0.0) - float(prev_obj.get("rate") or 0.0), 2)
+    elif previous is not None:
+        data["delta_rate"] = round(float(data.get("latest_week_rate") or 0.0) - previous, 2)
+    else:
+        data["delta_rate"] = None
     if redact_text:
         _redact_summary(data)
-        latest = data.get("latest_case")
-        if latest:
-            latest["text"] = redact(latest.get("text") or "")
-            latest["excerpt"] = redact(latest.get("excerpt") or "")
-            latest["prev_assistant_text"] = redact(latest.get("prev_assistant_text") or "")
     return data
 
 
-def report_summary(conn, *, days: int | None, top_n: int, redact_text: bool = False) -> dict[str, Any]:
+def report_summary(
+    conn,
+    *,
+    days: int | None = None,
+    range_key: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    sources: list[str] | None = None,
+    top_n: int = 12,
+    redact_text: bool = False,
+) -> dict[str, Any]:
     labels = Lexicon.load_default().labels
-    data = build_summary(conn, days=days, labels=labels, top_n=top_n)
+    data = build_summary(
+        conn,
+        days=days,
+        range_key=range_key,
+        date_from=date_from,
+        date_to=date_to,
+        sources=sources,
+        labels=labels,
+        top_n=top_n,
+    )
     if redact_text:
         _redact_summary(data)
     return data
@@ -185,6 +278,11 @@ def _redact_summary(data: dict[str, Any]) -> None:
         case["text"] = redact(case.get("text") or "")
         case["excerpt"] = redact(case.get("excerpt") or "")
         case["prev_assistant_text"] = redact(case.get("prev_assistant_text") or "")
+    latest = data.get("latest_case")
+    if latest:
+        latest["text"] = redact(latest.get("text") or "")
+        latest["excerpt"] = redact(latest.get("excerpt") or "")
+        latest["prev_assistant_text"] = redact(latest.get("prev_assistant_text") or "")
 
 
 class RageHTTPServer(ThreadingHTTPServer):
@@ -303,6 +401,22 @@ class Handler(BaseHTTPRequestHandler):
                 "matches": result.matches,
             })
             return
+        if path == "/api/prefs":
+            if not self._authorized():
+                self._error(401, "unauthorized")
+                return
+            payload = self._read_json()
+            try:
+                saved = store.save_prefs(payload, store.default_prefs_path(self.server.db_path))
+            except (OSError, ValueError) as exc:
+                self._error(400, str(exc))
+                return
+            self._json({
+                "ok": True,
+                **saved,
+                "resolved_badge_range": store.resolve_badge_range(saved),
+            })
+            return
         if path == "/api/lexicon":
             if not self._authorized():
                 self._error(401, "unauthorized")
@@ -412,26 +526,45 @@ class Handler(BaseHTTPRequestHandler):
         params = self._query()
         redact_text = params.get("redact") in {"1", "true", "yes"}
         try:
+            if path == "/api/prefs":
+                prefs = store.load_prefs(store.default_prefs_path(self.server.db_path))
+                self._json({
+                    **prefs,
+                    "resolved_badge_range": store.resolve_badge_range(prefs),
+                })
+                return
             if path == "/api/lexicon":
                 self._json(effective_lexicon_payload(store.default_lexicon_path()))
                 return
             if path == "/api/summary":
-                days = None if params.get("period") == "all" else int(
-                    str(params.get("period", "7d")).rstrip("d") or 7
-                )
+                scope = _parse_summary_scope(params, self.server.db_path)
+                top_n = min(int(params.get("top_cases", 12)), 50)
                 conn = self._connect()
                 try:
                     if params.get("compact") == "1":
-                        data = compact_summary(conn, redact_text=redact_text)
+                        data = compact_summary(
+                            conn,
+                            range_key=scope["range_key"],
+                            date_from=scope["date_from"],
+                            date_to=scope["date_to"],
+                            sources=scope["sources"],
+                            top_n=min(int(params.get("top_cases", 5)), 50),
+                            redact_text=redact_text,
+                        )
                     else:
                         data = report_summary(
                             conn,
-                            days=days,
-                            top_n=min(int(params.get("top_cases", 12)), 50),
+                            range_key=scope["range_key"],
+                            date_from=scope["date_from"],
+                            date_to=scope["date_to"],
+                            sources=scope["sources"],
+                            top_n=top_n,
                             redact_text=redact_text,
                         )
                 finally:
                     conn.close()
+                if scope["badge_range"] is not None:
+                    data["badge_range"] = scope["badge_range"]
                 self._json(data)
                 return
             if path == "/api/status":

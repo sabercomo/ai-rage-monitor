@@ -53,10 +53,20 @@ export const RageMonitorPlugin = async (input, options) => {
     tool: {
       rage_status: {
         description:
-          "AI Rage Monitor 的本周破防指数、今日事件、模型榜、来源和最近一次案发。数据来自本机 SQLite，不上传。",
-        args: args({}),
-        execute: () =>
-          api("/api/summary", { query: { compact: "1", period: "7d", top_cases: 5 } }),
+          "AI Rage Monitor 的破防指数、事件数、模型榜、来源和最近一次案发。默认近 7 天，可按 period（today/7d/30d/90d/all）和 sources 筛选。数据来自本机 SQLite，不上传。",
+        args: args({
+          period: { type: "string", description: "today / 7d / 30d / 90d / all，默认 7d" },
+          sources: { type: "string", description: "逗号分隔来源，留空表示全部来源" },
+        }),
+        execute: (value = {}) =>
+          api("/api/summary", {
+            query: {
+              compact: "1",
+              range: value?.period || "7d",
+              sources: value?.sources,
+              top_cases: 5,
+            },
+          }),
       },
       rage_search: {
         description:
@@ -111,18 +121,23 @@ export const RageMonitorPlugin = async (input, options) => {
         description:
           "模型/来源破防率对比，带样本量和 95% 区间；也可看 AI 认错/防御后下一轮的破防率。不要只看排名，要同时看 n。",
         args: args({
-          period: { type: "string", default: "30d" },
+          period: { type: "string", default: "30d", description: "today / 7d / 30d / 90d / all" },
+          date_from: { type: "string", description: "自定义开始日期 YYYY-MM-DD" },
+          date_to: { type: "string", description: "自定义结束日期 YYYY-MM-DD" },
           source: {
             type: "string",
             enum: ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt", "magpie"],
           },
+          sources: { type: "string", description: "逗号分隔多来源筛选" },
           min_model_n: { type: "integer", minimum: 1, default: 50 },
         }),
         async execute(value) {
           const data = await api("/api/summary", {
             query: {
-              period: value.period || "30d",
-              source: value.source,
+              range: value.date_from || value.date_to ? "custom" : (value.period || "30d"),
+              from: value.date_from,
+              to: value.date_to,
+              sources: value.sources || value.source,
               top_cases: 0,
             },
           });

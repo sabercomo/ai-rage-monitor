@@ -160,7 +160,7 @@ final class PanelController {
 }
 
 final class ReportWindowController: NSWindowController, NSWindowDelegate {
-    private let web = RageWebController()
+    let web = RageWebController()
 
     init() {
         let window = NSWindow(
