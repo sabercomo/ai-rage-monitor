@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="531" viewBox="0 0 900 531" role="img" aria-labelledby="title detail">
+<title id="title">两种输入，一套 Python 核心，三种访问方式</title>
+<desc id="detail">本机日志和导出文件由 rage scan 导入，Magpie 实时轮次由本地接口接入。Python 核心还原上下文、计分并写入 SQLite，提供聚合和检索。命令行、MCP、本地 HTTP 服务复用同一套数据。</desc>
+<style>
+  text {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+  .num {font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;letter-spacing:-2px}
+  .code {font-family:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+</style>
+<rect x="1.5" y="1.5" width="897" height="528" rx="20" fill="#FFF9E9" stroke="#19191C" stroke-width="3"/>
+<rect x="28" y="26" width="414" height="84" rx="13" fill="#19191C" stroke="none" stroke-width="0"/>
+<rect x="24" y="22" width="414" height="84" rx="13" fill="#fff" stroke="#19191C" stroke-width="2.5"/>
+<rect x="42" y="40" width="48" height="48" rx="11" fill="#FFD400" stroke="#19191C" stroke-width="2.3"/>
+<g transform="translate(49 46)">
+<path d="M4 4h18l6 6v21H4Z M20 4v8h8 M10 17h12 M10 23h8" fill="none" stroke="#19191C" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<text x="108" y="57" text-anchor="start" font-size="22" font-weight="750" fill="#19191C" class="">本机日志与导出文件</text>
+<text x="108" y="85" text-anchor="start" font-size="18" font-weight="600" fill="#50505C" class="code">rage scan</text>
+<rect x="463" y="26" width="414" height="84" rx="13" fill="#19191C" stroke="none" stroke-width="0"/>
+<rect x="459" y="22" width="414" height="84" rx="13" fill="#fff" stroke="#19191C" stroke-width="2.5"/>
+<rect x="477" y="40" width="48" height="48" rx="11" fill="#FFD400" stroke="#19191C" stroke-width="2.3"/>
+<g transform="translate(484 46)">
+<path d="M9 5h16q6 0 6 6v10q0 6-6 6h-9l-8 6v-6q-5 0-5-6V11q0-6 6-6Z M10 16h.2m6.6 0h.2m6.5 0h.2" fill="none" stroke="#19191C" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<text x="543" y="57" text-anchor="start" font-size="22" font-weight="750" fill="#19191C" class="">Magpie 网关的新对话</text>
+<text x="543" y="85" text-anchor="start" font-size="18" font-weight="600" fill="#50505C" class="code">POST /api/ingest</text>
+<path d="M231 112L231 140" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M225 133l6 7 6-7" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M666 112L666 140" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M660 133l6 7 6-7" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="29" y="153" width="850" height="163" rx="16" fill="#19191C" stroke="none" stroke-width="0"/>
+<rect x="24" y="148" width="850" height="163" rx="16" fill="#FFD400" stroke="#19191C" stroke-width="2.5"/>
+<text x="48" y="187" text-anchor="start" font-size="24" font-weight="790" fill="#19191C" class="">Python 3.11+ 核心</text>
+<text x="848" y="186" text-anchor="end" font-size="18" font-weight="570" fill="#19191C" class="">同一份评分规则，同一份本机数据</text>
+<rect x="48" y="209" width="166" height="75" rx="10" fill="#fff" stroke="#19191C" stroke-width="2.5"/>
+<text x="131" y="254" text-anchor="middle" font-size="22" font-weight="735" fill="#19191C" class="">清洗与归因</text>
+<path d="M223 246L244 246" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M237 240l7 6-7 6" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="254" y="209" width="163" height="75" rx="10" fill="#fff" stroke="#19191C" stroke-width="2.5"/>
+<text x="335.5" y="254" text-anchor="middle" font-size="22" font-weight="735" fill="#19191C" class="">规则计分</text>
+<path d="M426 246L447 246" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M440 240l7 6-7 6" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="457" y="209" width="163" height="75" rx="10" fill="#19191C" stroke="#19191C" stroke-width="2.5"/>
+<text x="538.5" y="254" text-anchor="middle" font-size="22" font-weight="735" fill="#fff" class="">SQLite</text>
+<path d="M629 246L650 246" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M643 240l7 6-7 6" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="660" y="209" width="190" height="75" rx="10" fill="#fff" stroke="#19191C" stroke-width="2.5"/>
+<text x="755" y="254" text-anchor="middle" font-size="22" font-weight="735" fill="#19191C" class="">聚合与检索</text>
+<path d="M141 320L141 349" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M135 342l6 7 6-7" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M394 320L394 349" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M388 342l6 7 6-7" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M704 320L704 349" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M698 342l6 7 6-7" fill="none" stroke="#19191C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+<rect x="28" y="361" width="234" height="147" rx="13" fill="#19191C" stroke="none" stroke-width="0"/>
+<rect x="24" y="357" width="234" height="147" rx="13" fill="#fff" stroke="#19191C" stroke-width="2.5"/>
+<g transform="translate(95 372)">
+<path d="M5 6l10 10L5 26 M18 26h12" fill="none" stroke="#19191C" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<text x="142" y="398" text-anchor="start" font-size="21" font-weight="740" fill="#19191C" class="code">rage</text>
+<path d="M41 418H241" fill="none" stroke="#BCBABC" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+<text x="141" y="452" text-anchor="middle" font-size="20" font-weight="710" fill="#19191C" class="">命令行</text>
+<text x="141" y="482" text-anchor="middle" font-size="17" font-weight="570" fill="#50505C" class="">文本 / JSON</text>
+<rect x="283" y="361" width="230" height="147" rx="13" fill="#19191C" stroke="none" stroke-width="0"/>
+<rect x="279" y="357" width="230" height="147" rx="13" fill="#fff" stroke="#19191C" stroke-width="2.5"/>
+<g transform="translate(324 372)">
+<path d="M16 10l4-4a7 7 0 0 1 10 10l-5 5M18 24l-4 4A7 7 0 0 1 4 18l5-5 M12 22L23 11" fill="none" stroke="#19191C" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<text x="371" y="398" text-anchor="start" font-size="21" font-weight="740" fill="#19191C" class="code">rage-mcp</text>
+<path d="M296 418H492" fill="none" stroke="#BCBABC" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+<text x="394" y="452" text-anchor="middle" font-size="20" font-weight="710" fill="#19191C" class="">AI 客户端</text>
+<text x="394" y="482" text-anchor="middle" font-size="17" font-weight="570" fill="#50505C" class="">stdio · JSON-RPC</text>
+<rect x="534" y="361" width="344" height="147" rx="13" fill="#19191C" stroke="none" stroke-width="0"/>
+<rect x="530" y="357" width="344" height="147" rx="13" fill="#fff" stroke="#19191C" stroke-width="2.5"/>
+<g transform="translate(620 372)">
+<path d="M4 4h26v26H4z M4 12h26 M9 8h.3M14 8h.3 M13 18l-4 3 4 3 M21 18l4 3-4 3" fill="none" stroke="#19191C" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" />
+</g>
+<text x="667" y="398" text-anchor="start" font-size="21" font-weight="740" fill="#19191C" class="code">rage serve</text>
+<path d="M547 418H857" fill="none" stroke="#BCBABC" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+<text x="702" y="452" text-anchor="middle" font-size="20" font-weight="710" fill="#19191C" class="">浏览器、桌面端、Magpie</text>
+<text x="702" y="482" text-anchor="middle" font-size="17" font-weight="570" fill="#50505C" class="">HTTP API / SSE</text>
+</svg>
