@@ -2,12 +2,18 @@
 
 在 Magpie 侧栏看「破防档案」，在对话里用 `rage_*` 工具查摘要、搜案发、解释分数；可选 hooks 实时把 Magpie 网关的每一轮对话送进本机分析核心。
 
+> 这是 [ai-rage-monitor](https://github.com/sabercomo/ai-rage-monitor) 中 `magpie-plugin/` 的发布副本，供 Magpie 直接按 `github:owner/repo` 安装；开发与问题反馈在主仓库。
+
 ## 安装
 
-先安装核心：
+插件本身不含分析核心，先准备核心（任选一种）：
+
+1. **桌面版（推荐）**：从 [Releases](https://github.com/sabercomo/ai-rage-monitor/releases) 下载 macOS / Windows 安装包，安装并保持运行。插件会通过本机 `runtime.json` 连接正在运行的核心。
+2. **从源码安装**：
 
 ```bash
-cd "/Users/mercury/AI Rage Monitor"
+git clone https://github.com/sabercomo/ai-rage-monitor.git
+cd ai-rage-monitor
 python3 -m pip install -e .
 rage scan
 ```
@@ -15,8 +21,10 @@ rage scan
 再把插件装进 Magpie：
 
 ```bash
-magpie plugin add "/Users/mercury/AI Rage Monitor/magpie-plugin"
+magpie plugin add github:sabercomo/magpie-rage-monitor
 ```
+
+发布到 npm 后也可以用 `magpie plugin add npm:magpie-rage-monitor`。本地开发可以用目录安装：`magpie plugin add "/path/to/ai-rage-monitor/magpie-plugin"`。
 
 插件第一次加载时会找 `rage-mcp`/`rage` 或 `~/.local/bin/rage`，没有就试着用 `python3 -m rage serve` 拉起本地 daemon；也可以用环境变量 `RAGE_BIN`、`RAGE_HOME`、`RAGE_DB` 指定。
 

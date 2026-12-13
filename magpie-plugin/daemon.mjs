@@ -90,7 +90,7 @@ export function ensureDaemon() {
       const runtime = readRuntime();
       if (runtime && (await healthy(runtime))) return runtime;
     }
-    throw new Error(`本地服务没有启动。先运行 rage serve，或安装核心：pip install -e "AI Rage Monitor"。runtime=${runtimeFile()}`);
+    throw new Error(`本地服务没有启动。先运行 rage serve，或安装桌面版 / 从 https://github.com/sabercomo/ai-rage-monitor 安装核心。runtime=${runtimeFile()}`);
   })().finally(() => {
     pending = null;
   });
