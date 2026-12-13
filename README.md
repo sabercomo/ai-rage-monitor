@@ -30,7 +30,24 @@ AI Rage Monitor 在本机分析中文 AI 对话，找出你反复纠正、质疑
 
 支持 Claude Code、Codex、Antigravity、Qoder、DeepSeek Harness、Pi、Gemini CLI、OpenCode 的本地日志，Claude.ai、ChatGPT 的导出文件，以及 Magpie 网关启用插件后的新对话。
 
-[快速开始](#快速开始) · [计分原理](#计分原理) · [技术栈与架构](#技术栈与架构) · [隐私与边界](#隐私与边界)
+[软件截图](#软件截图) · [快速开始](#快速开始) · [计分原理](#计分原理) · [技术栈与架构](#技术栈与架构) · [隐私与边界](#隐私与边界)
+
+### 软件截图
+
+两张长图展示同一份本机统计数据，对话原文已打码。点击图片查看原图。
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>整活版 · 浅色</strong><br><br>
+      <a href="./assets/report-fun.png"><img src="./assets/report-fun.png" width="100%" alt="整活版 · 浅色完整报告长图"></a>
+    </td>
+    <td width="50%" valign="top">
+      <strong>简洁版 · 深色</strong><br><br>
+      <a href="./assets/report-simple.png"><img src="./assets/report-simple.png" width="100%" alt="简洁版 · 深色完整报告长图"></a>
+    </td>
+  </tr>
+</table>
 
 ### 快速开始
 
