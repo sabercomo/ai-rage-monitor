@@ -106,6 +106,15 @@ _REFERENCE_MARKERS = (
 )
 
 
+# Only ignore a quoted word when the following phrase explicitly discusses
+# its meaning, translation, or classification. Quotation alone is not a veto.
+_VOCABULARY_QUOTE = re.compile(
+    r'(?:“[^“”\n]{1,32}”|「[^「」\n]{1,32}」|『[^『』\n]{1,32}』|"[^"\n]{1,32}")'
+    r'(?=\s*(?:这个|那个|该)\s*词(?:语|汇)?\s*'
+    r'(?:是什么意思|什么意思|怎么翻译|如何翻译|属于哪一?类|怎么分类))'
+)
+
+
 def _looks_like_reference_list(text: str, profanity_hits: list[str]) -> bool:
     if len(set(profanity_hits)) < 3:
         return False
@@ -637,12 +646,17 @@ class Lexicon:
         for pattern in self.safe_patterns:
             scoring_text = pattern.sub(" ", scoring_text)
 
+        # Suppress only profanity in the quoted span; leave other complaint
+        # signals and independent profanity in the same turn untouched.
+        profanity_text = _VOCABULARY_QUOTE.sub(lambda m: " " * len(m[0]), scoring_text)
+
         weights: dict[str, float] = {}
         matches: dict[str, list[str]] = {}
         repeat_similarity: float | None = None
 
         for key, category in self.categories.items():
             hits: list[str] = []
+            matching_text = profanity_text if key == "profanity" else scoring_text
 
             if key == "repeat" and prev_user_text:
                 repeat_similarity = similarity(text, prev_user_text)
@@ -654,14 +668,14 @@ class Lexicon:
                 if key == "rework" and term == "不对":
                     if re.search(r"(?<!对)(?<!有没有)(?<!是否有)不对", scoring_text):
                         hits.append(term)
-                elif pattern.search(scoring_text):
+                elif pattern.search(matching_text):
                     hits.append(term)
 
             if key == "punctuation" and _all_caps_english(scoring_text):
                 hits.append("ALL_CAPS")
 
             for pattern in category.patterns:
-                for match in pattern.finditer(scoring_text):
+                for match in pattern.finditer(matching_text):
                     # The built-in doubt and volume patterns overlap on question runs.
                     hit = match.group(0)
                     if key == "punctuation" and re.fullmatch(r"[?？]{4,}", hit):
