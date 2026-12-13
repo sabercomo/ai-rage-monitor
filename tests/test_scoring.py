@@ -18,6 +18,39 @@ class ScoringTests(unittest.TestCase):
         result = self.lex.score("为什么这个 API 报错了，帮我看看")
         self.assertFalse(result.is_event, result.categories)
 
+    def test_operation_typo_is_not_profanity(self):
+        result = self.lex.score("请问这个导出按钮怎么操做？")
+        self.assertFalse(result.is_event)
+        self.assertNotIn("profanity", result.categories)
+
+    def test_operation_typo_does_not_mute_standalone_swear(self):
+        for text in ("操！", "这要怎么操做？操，又改错了！"):
+            with self.subTest(text=text):
+                result = self.lex.score(text)
+                self.assertTrue(result.is_event)
+                self.assertEqual(result.matches["profanity"], ["操"])
+
+    def test_quoted_vocabulary_is_not_profanity(self):
+        for text in (
+            "引用文本：“傻逼”这个词属于哪一类？",
+            '请问"傻逼"这个词是什么意思？',
+            "「傻逼」这个词语怎么翻译？",
+        ):
+            with self.subTest(text=text):
+                result = self.lex.score(text)
+                self.assertFalse(result.is_event)
+                self.assertNotIn("profanity", result.categories)
+
+    def test_vocabulary_quote_does_not_mute_independent_swear(self):
+        result = self.lex.score("“傻逼”这个词是什么意思？操，你又答错了！")
+        self.assertTrue(result.is_event)
+        self.assertEqual(result.matches["profanity"], ["操"])
+
+    def test_quoting_an_insult_without_vocabulary_discussion_keeps_signal(self):
+        result = self.lex.score("你就是个“傻逼”，又改错了！")
+        self.assertTrue(result.is_event)
+        self.assertIn("傻逼", result.matches["profanity"])
+
     def test_direct_swearing_fires(self):
         result = self.lex.score("傻逼吧，这又错了")
         self.assertTrue(result.is_event)
