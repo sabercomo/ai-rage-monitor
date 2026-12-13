@@ -166,6 +166,8 @@ ingest → pipeline / lexicon → store (SQLite)
 | Qoder | macOS `~/Library/Application Support/com.qoder.app.stable/main.sqlite` | 只读普通桌面会话的用户输入和可见助手正文；可用 `--qoder-db` 覆盖 |
 | DeepSeek Harness | `~/.dsh/sessions/**/session.v4.jsonl.zstd` | 只读 v4 主会话；Zstandard 用 Python 3.14+ 或本机现成解码器，不新增硬依赖 |
 | Pi | `~/.pi/agent/sessions/**/*.jsonl`；可用 `--pi-root` 指定目录 | 读最后保存的分支，跳过复制的 fork 上下文和工具/扩展注入；已用公开原生会话本地验证，样本不进入个人库 |
+| Gemini CLI | `~/.gemini/tmp/<项目>/chats/session-*.json[l]` | 只读主会话，重放 JSONL 更新/撤回，剔除工具回执和系统/钩子注入；可用 `--gemini-root` 覆盖 |
+| OpenCode | `~/.local/share/opencode/opencode.db` 或 `XDG_DATA_HOME` 下的数据目录 | 只读 v1/v2 SQLite，跳过工具、系统、压缩、自动续跑和子会话，避免迁移重复；可用 `--opencode-db` 覆盖 |
 | Claude.ai | 导出 ZIP 里的 `conversations.json` | 导出没有逐条模型，归为「未记录（Claude.ai）」 |
 | ChatGPT | 导出 ZIP 里的 `conversations.json` | 从 `mapping` + `current_node` 还原当前分支；尚未用真实导出验证 |
 | Magpie | 插件 hooks → `POST /api/ingest` | 只收插件安装后的实时轮次；只认 `local` / `magpie-key`，默认跳过子代理，5 分钟去重；历史不回填 |
@@ -180,7 +182,7 @@ ingest → pipeline / lexicon → store (SQLite)
 | 豆包 / DoubaoWork | 独立 App 的 `sdk_storage/common.db` 只有 settings；聊天不在明文表里 | 走 Magpie 时**算作 `magpie`**；独立 App 历史暂不算源 |
 | Orca | `orchestration.db`、`agent-session-domain.db`、`agy-sessions/` | **编排壳**；底层 Claude Code / Codex / Antigravity 已覆盖，避免重复计数 |
 | T3 Code | 本机未安装，无会话目录 | 规则上算；有本地日志后再评估 |
-| 其他已装 harness | Gemini CLI、Qwen、iFlow、Kiro、Trae、Roo、Continue、Pochi 等目录存在 | 按 3.1 逐个审计；有可读会话才接，不要凭目录名假定有对话 |
+| 其他已装 harness | Qwen、iFlow、Kiro、Trae、Roo、Continue、Pochi 等目录存在 | 按 3.1 逐个审计；有可读会话才接，不要凭目录名假定有对话 |
 
 ### 3.4 新增一个来源
 

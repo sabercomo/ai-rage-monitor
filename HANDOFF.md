@@ -4,11 +4,17 @@
 
 **私有仓库：** https://github.com/sabercomo/ai-rage-monitor （private，main 已推送）
 
+**2026-12-13 新增 Gemini CLI / OpenCode 本地来源**：
+- 两个来源加入 CLI/MCP/HTTP 默认扫描，支持 `--gemini-root` / `--opencode-db`。Gemini CLI 按原生 JSON/JSONL 读取主会话、重放更新和撤回，优先可见用户文本，排除角色为 user 的工具回执以及系统/钩子上下文。OpenCode 按 SQLite v1/v2 只读扫描，过滤 synthetic、system、compaction、工具/推理及子会话；v1/v2 迁移共存不重复计算。
+- 公开材料取自 [SWE-chat 原生记录镜像](https://huggingface.co/datasets/cfahlgren1/SWE-chat/blob/main/README.md#agent-traces) 和 [Tiryoh 的公开 Entire checkpoint](https://github.com/Tiryoh/entireio-local-viewer/tree/entire/checkpoints/v1/57/f6fa690973/0)。Gemini 使用公开原生 JSON，并用官方 0.73.0 记录器离线转写 JSONL；两份真实工具结果通过原生记录器套入 user 信封后也未误计为用户。OpenCode 使用官方 1.19.6 导入公开原生导出、2.5.1 原生迁移写入 SQLite；只给脱敏造成冲突的 ID 重新编号，正文、角色及 synthetic 标志未改。v2 内联正文使用真实会话验证；2.4+ 分表读取有上游结构与合成回归测试，未用公开原生分表数据库实测。
+- 隔离库全链路结果：**Gemini CLI 3 会话 / 4 条用户 / 9 条可见助手消息；OpenCode 4 会话 / 7 条用户 / 35 条可见助手消息**，均 0 扫描错误。CLI / HTTP / MCP 一致，重扫 ID 和源文件哈希不变；v1/v2 真人文本逐条一致，v2 实际有 synthetic/system/compaction 记录且均未混入。公开样本未写个人 SQLite。
+- Python 118 项及 Magpie 12 项通过；本机服务重启并核验报告路由，Magpie 页面资产同步且启用状态不变。没有重建原生界面，没有新增运行时依赖或网络访问。
+
 **2026-12-13 新增 Pi，并核查其他 harness**：
 - Pi 进入默认扫描。缺省读 `~/.pi/agent/sessions/`；支持客户端目录环境变量及 CLI/MCP/HTTP 显式覆盖。读取最后保存的树分支或早期线性会话，排除工具、扩展自定义消息、技能/附件块及 fork 复制的前缀。不能识别没有来源标记、却被扩展写成普通用户消息的内容。
 - 在隔离 HOME / SQLite 中用[公开原生 Pi 会话](https://huggingface.co/datasets/MaxDevv/real-pi-coding-agent-traces-sessions)验证：**10 个会话、14 条用户消息、15 条可见助手消息，0 错误**（早期线性和 v3；排除标为 synthetic 的记录）。默认 CLI、HTTP 重扫、MCP stdio 和来源筛选一致，重扫 ID 不变，源文件哈希不变；另有 3 个断链样本被拒收。单元测试覆盖分叉、fork、旧格式和不成功扫描不修剪；Python 113 项、Magpie 12 项通过。
 - 本机 Rage 服务已平滑重启，端口和 token 不变，Magpie 仍启用、已同步页面资源。公开样本仅留在本机忽略目录的隔离验证库，正式库没有 Pi 样本。这台 Mac 的实际 Pi 用户历史尚未验证；没有重建原生壳。
-- 跨产品调研见[数据来源](docs/guide.md#待验证的本地来源)。OpenCode 本机 6 个会话壳、75 条模型切换记录、0 条用户/助手对话；其他候选未拿到可核对的原生用户轮次与注入区分方案，因此没有加入默认扫描。
+- 跨产品调研见[数据来源](docs/guide.md#待验证的本地来源)。当时 OpenCode 本机只有会话壳与模型切换记录；后来用公开会话完成验证，见上方最新记录。
 
 **2026-12-13 新增 Qoder / DeepSeek Harness 本地来源**：
 - CLI、MCP、HTTP 的默认扫描共享适配器和路径；Qoder 读 macOS 桌面端 SQLite（`--qoder-db` 覆盖），DeepSeek Harness 读 `~/.dsh/sessions` 下的多帧 v4 Zstandard 文件（`--dsh-root` 覆盖）。跳过系统/工具注入、审批回执、仅种子或委派会话；Qoder 只读普通会话里的真实用户输入和可见回复。无上传，不改源文件，不新增强制依赖。
@@ -67,7 +73,7 @@ src/rage/
   server.py                    # rage serve：127.0.0.1 + token + runtime.json + HTTP/SSE
   mcp_server.py                # rage-mcp：stdio JSON-RPC
   data/lexicon_zh.json         # 中文词库 v0.3
-  ingest/{claude_code,codex,antigravity,qoder,deepseek_harness,pi,claude_ai,chatgpt}.py
+  ingest/{claude_code,codex,antigravity,qoder,deepseek_harness,pi,gemini_cli,opencode,claude_ai,chatgpt}.py
   web/                         # compact.html/js、report.html（整活）、report-simple.html（简洁）、report-common.js、report.js、report-simple.js、vendor/tailwindcss.js
 tests/                         # 100 个 Python 测试（含复核缓存与并发保护）
 tools/                         # build_web.py、make_tray_icons.py、serve_dev.sh

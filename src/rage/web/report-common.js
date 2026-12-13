@@ -29,6 +29,8 @@
     qoder: "Qoder",
     deepseek_harness: "DeepSeek Harness",
     pi: "Pi",
+    gemini_cli: "Gemini CLI",
+    opencode: "OpenCode",
     claude_ai: "Claude.ai",
     chatgpt: "ChatGPT",
     magpie: "Magpie",

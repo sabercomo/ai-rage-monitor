@@ -12,7 +12,10 @@ from typing import Any, Iterable
 
 from . import feedback, store
 from .aggregate import SOURCE_LABELS
-from .ingest import antigravity, chatgpt, claude_ai, claude_code, codex, deepseek_harness, pi, qoder
+from .ingest import (
+    antigravity, chatgpt, claude_ai, claude_code, codex, deepseek_harness,
+    gemini_cli, opencode, pi, qoder,
+)
 from .lexicon import Lexicon, ScoreResult
 from .models import Conversation, Message
 from .text import parse_iso, strip_tags
@@ -24,6 +27,8 @@ _LOCAL_READERS = {
     "qoder": qoder.iter_conversations,
     "deepseek_harness": deepseek_harness.iter_conversations,
     "pi": pi.iter_conversations,
+    "gemini_cli": gemini_cli.iter_conversations,
+    "opencode": opencode.iter_conversations,
 }
 DEFAULT_LOCAL_SOURCES = tuple(_LOCAL_READERS)
 _FILE_READERS = {
@@ -67,6 +72,8 @@ def default_local_paths() -> dict[str, Path | list[Path] | None]:
         "qoder": qoder_db if sys.platform == "darwin" else None,
         "deepseek_harness": home / ".dsh" / "sessions",
         "pi": pi.default_root(),
+        "gemini_cli": gemini_cli.default_root(),
+        "opencode": opencode.default_db(),
     }
 
 

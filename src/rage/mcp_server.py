@@ -202,6 +202,8 @@ def tool_scan(args: dict[str, Any]) -> dict[str, Any]:
         "qoder": args.get("qoder_db"),
         "deepseek_harness": args.get("dsh_root"),
         "pi": args.get("pi_root"),
+        "gemini_cli": args.get("gemini_root"),
+        "opencode": args.get("opencode_db"),
         "claude_ai": args.get("claude_ai"),
         "chatgpt": args.get("chatgpt"),
     }
@@ -379,6 +381,8 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "qoder_db": {"type": "string", "description": "Qoder 桌面客户端的 main.sqlite"},
                 "dsh_root": {"type": "string", "description": "DeepSeek Harness 会话目录"},
                 "pi_root": {"type": "string", "description": "Pi 会话目录"},
+                "gemini_root": {"type": "string", "description": "Gemini CLI tmp 会话目录或单个会话文件"},
+                "opencode_db": {"type": "string", "description": "OpenCode 的 opencode.db"},
                 "claude_ai": {"type": "string", "description": "Claude.ai conversations.json"},
                 "chatgpt": {"type": "string", "description": "ChatGPT conversations.json"},
                 "reset": {

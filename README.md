@@ -28,7 +28,7 @@ AI Rage Monitor 在本机分析中文 AI 对话，找出你反复纠正、质疑
 - **双风格与小组件**：简洁版看报告，整活版点黄豆拍桌，小组件可以固定在桌面。拍桌单独计数，不影响指数，放心拍。
 - **自定义词库**：「垃圾回收」是技术术语。可以添加词条、正则和排除规则，调整权重则用命令行指定完整词库。
 
-支持 Claude Code、Codex、Antigravity、Qoder、DeepSeek Harness、Pi 的本地日志，Claude.ai、ChatGPT 的导出文件，以及 Magpie 网关启用插件后的新对话。
+支持 Claude Code、Codex、Antigravity、Qoder、DeepSeek Harness、Pi、Gemini CLI、OpenCode 的本地日志，Claude.ai、ChatGPT 的导出文件，以及 Magpie 网关启用插件后的新对话。
 
 [快速开始](#快速开始) · [计分原理](#计分原理) · [技术栈与架构](#技术栈与架构) · [隐私与边界](#隐私与边界)
 

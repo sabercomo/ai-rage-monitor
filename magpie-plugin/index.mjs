@@ -7,7 +7,7 @@ import { api, writeSnapshot } from "./daemon.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pageFile = join(here, "page", "data.js");
-const sourceIds = ["claude_code", "codex", "antigravity", "qoder", "deepseek_harness", "pi", "claude_ai", "chatgpt", "magpie"];
+const sourceIds = ["claude_code", "codex", "antigravity", "qoder", "deepseek_harness", "pi", "gemini_cli", "opencode", "claude_ai", "chatgpt", "magpie"];
 
 let timer = null;
 

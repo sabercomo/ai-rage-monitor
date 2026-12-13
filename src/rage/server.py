@@ -685,6 +685,7 @@ class Handler(BaseHTTPRequestHandler):
         overrides = {
             "antigravity": "antigravity_root", "qoder": "qoder_db",
             "deepseek_harness": "dsh_root", "pi": "pi_root",
+            "gemini_cli": "gemini_root", "opencode": "opencode_db",
         }
         for source in sources_list:
             value = payload.get(overrides.get(source, "")) or payload.get(source) or payload.get(f"{source}_path")

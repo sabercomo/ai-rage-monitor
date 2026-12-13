@@ -62,6 +62,8 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         "qoder": args.qoder_db,
         "deepseek_harness": args.dsh_root,
         "pi": args.pi_root,
+        "gemini_cli": args.gemini_root,
+        "opencode": args.opencode_db,
         "claude_ai": args.claude_ai,
         "chatgpt": args.chatgpt,
     }
@@ -496,6 +498,8 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--qoder-db", type=Path, help="Qoder 桌面客户端的 main.sqlite")
     scan.add_argument("--dsh-root", type=Path, help="DeepSeek Harness 会话目录（默认 ~/.dsh/sessions）")
     scan.add_argument("--pi-root", type=Path, help="Pi 会话目录（默认 ~/.pi/agent/sessions）")
+    scan.add_argument("--gemini-root", type=Path, help="Gemini CLI tmp 会话目录或单个会话文件")
+    scan.add_argument("--opencode-db", type=Path, help="OpenCode 的 opencode.db")
     scan.add_argument("--claude-ai", type=Path, help="Claude.ai 导出的 conversations.json")
     scan.add_argument("--chatgpt", type=Path, help="ChatGPT 导出的 conversations.json")
     scan.add_argument("--sources", help="逗号分隔：" + ",".join(VALID_SOURCES))

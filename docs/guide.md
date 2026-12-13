@@ -30,7 +30,7 @@ rage stats --all --top 0
 rage serve --open
 ```
 
-1. `rage scan` 默认查找 Claude Code、Codex、Antigravity、Qoder、DeepSeek Harness 和 Pi 的本地记录，跳过不存在的路径。**扫描会把可解析的对话文本写入本机数据库**，不会修改源日志。
+1. `rage scan` 默认查找 Claude Code、Codex、Antigravity、Qoder、DeepSeek Harness、Pi、Gemini CLI 和 OpenCode 的本地记录，跳过不存在的路径。**扫描会把可解析的对话文本写入本机数据库**，不会修改源日志。
 2. `rage stats --all --top 0` 先看全部历史汇总，不在终端列出案发摘录。去掉 `--top 0` 可看高分案例。
 3. `rage serve --open` 启动本地服务并打开报告。若已有实例，命令会打印现有地址，复制到浏览器即可。地址里有访问令牌，不要公开分享。前台服务可用 `Ctrl+C` 停止。
 
@@ -88,14 +88,16 @@ PYTHONPATH=src python3 -m rage serve --open
 | Qoder | `qoder` | macOS 默认 `~/Library/Application Support/com.qoder.app.stable/main.sqlite`；可用 `--qoder-db` 指定数据库文件 | 只读普通桌面会话的用户输入和可见助手文本；不读取 Qoder CLI 统计缓存 |
 | DeepSeek Harness | `deepseek_harness` | `~/.dsh/sessions/**/session.v4.jsonl.zstd`；可用 `--dsh-root` 指定会话根目录 | 只读 v4 格式的主会话，过滤系统注入、工具、审批和分身；保留可见助手文本 |
 | Pi | `pi` | `~/.pi/agent/sessions/` 的 JSONL；支持 `PI_CODING_AGENT_SESSION_DIR`、`PI_CODING_AGENT_DIR` 和显式的 `--pi-root` | 树形会话只读最后保存的分支；不计入 fork 搬过来的旧轮次。过滤工具、摘要、自定义扩展消息与已标注的附件和技能块；早期线性日志也可读 |
+| Gemini CLI | `gemini_cli` | `~/.gemini/tmp/<项目>/chats/session-*.json[l]`；支持 `GEMINI_CLI_HOME`，可用 `--gemini-root` 指定目录或文件 | 只读主会话，重放 JSONL 更新与撤回；工具回执即使标成用户也不计入，跳过系统/钩子上下文 |
+| OpenCode | `opencode` | 通常为 `~/.local/share/opencode/opencode.db`；支持 `XDG_DATA_HOME`、`OPENCODE_DB` 或 `--opencode-db` | 只读 v1/v2 SQLite 存储，保留人类和可见回复文本；过滤自动续跑、系统、工具、压缩与子会话；迁移前后的同一会话不重复统计 |
 | Claude.ai | `claude_ai` | `--claude-ai` 指向导出后解压的 `conversations.json` | 导出缺少逐条模型名，归为「未记录（Claude.ai）」 |
 | ChatGPT | `chatgpt` | `--chatgpt` 指向导出后解压的 `conversations.json` | 沿 `mapping` 和 `current_node` 还原当前分支；已用测试样例验证，尚未用真实导出验证 |
 | Magpie | `magpie` | [插件](../magpie-plugin/)的异步网关钩子 → `POST /api/ingest` | 只记录启用后符合条件的新轮次，不回填历史；经该网关的工具统一记为 Magpie |
 
 ```bash
-# 只扫描 Qoder 与 DeepSeek Harness
-rage scan --sources qoder,deepseek_harness
-rage stats --all --source qoder,deepseek_harness
+# 只扫描 Gemini CLI 与 OpenCode
+rage scan --sources gemini_cli,opencode
+rage stats --all --source gemini_cli,opencode
 
 # 只导入两份已解压的导出文件，路径按实际位置替换
 rage scan --sources claude_ai,chatgpt \
@@ -115,8 +117,6 @@ rage scan --sources claude_ai,chatgpt \
 
 | Harness | 本地读取线索 / 待确认项 |
 | --- | --- |
-| Gemini CLI | [每个项目保存历史](https://geminicli.com/docs/cli/session-management/)；原生记录有旧 JSON 和新 JSONL，需分别核验主会话、工具/注入和子代理。 |
-| OpenCode | [可查询本机数据库路径](https://opencode.ai/docs/cli/#paths)；v1/v2 SQLite 结构不同，需用含真人消息的库验证，不能把模型切换当对话。 |
 | Cline / Continue | Cline 有[本地会话与消息文件](https://github.com/cline/skills/blob/main/skills/cline-session-search/SKILL.md)；Continue [源码有本地历史读写](https://github.com/continuedev/continue/blob/main/core/util/history.ts)。需确认不同宿主/版本的文件和实际输入字段。 |
 | Roo Code / Cursor | Roo Code 任务有[界面消息与 API 历史两份文件](https://openusage.sh/docs/providers/roocode/)；Cursor 的 [IDE、Agent 和 CLI 存储并不统一](https://forum.cursor.com/t/create-a-unified-chat-history-view-across-all-projects/149955)。接入前需用真实会话明确哪份是正文、哪些是重复视图。 |
 | Qwen Code / GitHub Copilot CLI | Qwen 支持 [JSON / JSONL 导出](https://qwenlm.github.io/qwen-code-docs/en/users/features/commands/)；Copilot CLI 有[本地 `session-state/`](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference)。导出、索引和原生记录应分开验证。 |
