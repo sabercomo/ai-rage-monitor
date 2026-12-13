@@ -17,7 +17,7 @@ from .lexicon import (
 )
 from .text import shorten
 
-VALID_SOURCES = ("claude_code", "codex", "antigravity", "claude_ai", "chatgpt")
+VALID_SOURCES = pipeline.SOURCE_ORDER
 LEXICON_CATEGORIES = ("profanity", "rework", "despair", "doubt", "repeat", "punctuation")
 
 
@@ -44,7 +44,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     if args.sources:
         sources = [_normalize_source(item) for item in args.sources.split(",") if item.strip()]
     else:
-        sources = ["claude_code", "codex", "antigravity"]
+        sources = list(pipeline.DEFAULT_LOCAL_SOURCES)
         if args.claude_ai:
             sources.append("claude_ai")
         if args.chatgpt:
@@ -54,17 +54,18 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         print(f"未知数据源: {', '.join(invalid)}", file=sys.stderr)
         return 2
 
-    paths = {
-        "claude_code": args.claude_root or (Path.home() / ".claude" / "projects"),
-        "codex": args.codex_home or (Path.home() / ".codex"),
-        "antigravity": (
-            [Path(args.antigravity_root).expanduser()]
-            if args.antigravity_root
-            else pipeline.default_antigravity_roots()
-        ),
+    paths = pipeline.default_local_paths()
+    overrides = {
+        "claude_code": args.claude_root,
+        "codex": args.codex_home,
+        "antigravity": args.antigravity_root,
+        "qoder": args.qoder_db,
+        "deepseek_harness": args.dsh_root,
+        "pi": args.pi_root,
         "claude_ai": args.claude_ai,
         "chatgpt": args.chatgpt,
     }
+    paths.update((source, path) for source, path in overrides.items() if path is not None)
     db_path = Path(args.db).expanduser() if args.db else store.default_db_path()
     result = pipeline.scan(
         db_path,
@@ -492,9 +493,12 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--claude-root", type=Path, help="Claude Code projects 目录")
     scan.add_argument("--codex-home", type=Path, help="Codex home（默认 ~/.codex）")
     scan.add_argument("--antigravity-root", type=Path, help="Antigravity 数据目录（默认自动找 IDE / CLI / Orca）")
+    scan.add_argument("--qoder-db", type=Path, help="Qoder 桌面客户端的 main.sqlite")
+    scan.add_argument("--dsh-root", type=Path, help="DeepSeek Harness 会话目录（默认 ~/.dsh/sessions）")
+    scan.add_argument("--pi-root", type=Path, help="Pi 会话目录（默认 ~/.pi/agent/sessions）")
     scan.add_argument("--claude-ai", type=Path, help="Claude.ai 导出的 conversations.json")
     scan.add_argument("--chatgpt", type=Path, help="ChatGPT 导出的 conversations.json")
-    scan.add_argument("--sources", help="逗号分隔：claude_code,codex,antigravity,claude_ai,chatgpt")
+    scan.add_argument("--sources", help="逗号分隔：" + ",".join(VALID_SOURCES))
     scan.add_argument("--max-files", type=int, default=None, help="每个来源最多读取多少个文件/会话（调试用）")
     scan.add_argument("--reset", action="store_true", help="重建本次扫描的文件来源，保留 Magpie 实时历史")
     scan.add_argument("--lexicon", type=Path, help="整份替换内置词库 JSON（默认自动叠加用户词库）")
@@ -508,7 +512,7 @@ def build_parser() -> argparse.ArgumentParser:
     stats.add_argument("--from", dest="date_from", help="自定义开始日期（YYYY-MM-DD）")
     stats.add_argument("--to", dest="date_to", help="自定义结束日期（YYYY-MM-DD）")
     stats.add_argument("--all", action="store_true", help="统计全部历史")
-    stats.add_argument("--source", help="只看某些来源（逗号分隔）：claude_code,codex,antigravity,claude_ai,chatgpt,magpie")
+    stats.add_argument("--source", help="只看某些来源（逗号分隔）：" + ",".join(SOURCE_LABELS))
     stats.add_argument("--min-model-n", type=int, default=50, help="模型上榜最少消息数")
     stats.add_argument("--top", type=int, default=5, help="案发现场条数")
     stats.add_argument("--lexicon", type=Path, help="整份替换内置词库 JSON（用于类别标签；默认自动叠加用户词库）")
@@ -520,7 +524,7 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--db", type=Path, help="SQLite 路径")
     search.add_argument("--days", type=int, default=30, help="搜索最近多少天（默认 30）")
     search.add_argument("--all", action="store_true", help="搜索全部历史")
-    search.add_argument("--source", help="只看某个来源：claude_code,codex,claude_ai,chatgpt")
+    search.add_argument("--source", help="只看某个来源：" + ",".join(SOURCE_LABELS))
     search.add_argument("--events-only", action="store_true", help="只搜索破防事件")
     search.add_argument("--semantic", action="store_true", help="按本地相似度搜索（有 embedding 索引时用向量）")
     search.add_argument("--limit", type=int, default=20, help="最多返回多少条")

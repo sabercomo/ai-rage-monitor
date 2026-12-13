@@ -679,22 +679,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def _scan(self) -> None:
         payload = self._read_json()
-        sources = str(payload.get("sources") or "claude_code,codex,antigravity")
+        sources = str(payload.get("sources") or ",".join(pipeline.DEFAULT_LOCAL_SOURCES))
         sources_list = [item.strip() for item in sources.split(",") if item.strip()]
-        paths: dict[str, Any] = {}
-        defaults = {
-            "claude_code": Path.home() / ".claude" / "projects",
-            "codex": Path.home() / ".codex",
-            "antigravity": pipeline.default_antigravity_roots(),
+        paths = pipeline.default_local_paths()
+        overrides = {
+            "antigravity": "antigravity_root", "qoder": "qoder_db",
+            "deepseek_harness": "dsh_root", "pi": "pi_root",
         }
         for source in sources_list:
-            value = payload.get(source) or payload.get(f"{source}_path")
-            if source == "antigravity" and payload.get("antigravity_root"):
-                value = payload.get("antigravity_root")
+            value = payload.get(overrides.get(source, "")) or payload.get(source) or payload.get(f"{source}_path")
             if value:
                 paths[source] = Path(str(value)).expanduser()
-            elif source in defaults:
-                paths[source] = defaults[source]
         try:
             result = pipeline.scan(
                 self.server.db_path,

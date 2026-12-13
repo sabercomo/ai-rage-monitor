@@ -191,21 +191,23 @@ def tool_status(args: dict[str, Any]) -> dict[str, Any]:
 def tool_scan(args: dict[str, Any]) -> dict[str, Any]:
     sources = [
         source.strip()
-        for source in str(args.get("sources") or "claude_code,codex,antigravity").split(",")
+        for source in str(args.get("sources") or ",".join(pipeline.DEFAULT_LOCAL_SOURCES)).split(",")
         if source.strip()
     ]
-    paths: dict[str, Any] = {}
+    paths = pipeline.default_local_paths()
     mapping = {
         "claude_code": args.get("claude_root"),
         "codex": args.get("codex_home"),
+        "antigravity": args.get("antigravity_root"),
+        "qoder": args.get("qoder_db"),
+        "deepseek_harness": args.get("dsh_root"),
+        "pi": args.get("pi_root"),
         "claude_ai": args.get("claude_ai"),
         "chatgpt": args.get("chatgpt"),
     }
     for source, value in mapping.items():
         if value:
             paths[source] = Path(str(value)).expanduser()
-    if "antigravity" in sources and "antigravity" not in paths:
-        paths["antigravity"] = pipeline.default_antigravity_roots()
     return pipeline.scan(
         _default_db_path(),
         sources=sources,
@@ -259,13 +261,13 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "date_to": {"type": "string", "description": "自定义结束日期（YYYY-MM-DD）"},
                 "source": {
                     "type": "string",
-                    "enum": ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt", "magpie"],
+                    "enum": list(SOURCE_LABELS),
                 },
                 "sources": {
                     "type": "array",
                     "items": {
                         "type": "string",
-                        "enum": ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt", "magpie"],
+                        "enum": list(SOURCE_LABELS),
                     },
                     "description": "多选数据来源数组，留空表示全部来源",
                 },
@@ -290,7 +292,7 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "period": {"type": "string", "description": "默认 all"},
                 "source": {
                     "type": "string",
-                    "enum": ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt"],
+                    "enum": list(SOURCE_LABELS),
                 },
                 "events_only": {"type": "boolean", "default": False},
                 "semantic": {
@@ -333,7 +335,7 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "period": {"type": "string", "default": "30d"},
                 "source": {
                     "type": "string",
-                    "enum": ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt"],
+                    "enum": list(SOURCE_LABELS),
                 },
                 "min_model_n": {"type": "integer", "minimum": 1, "default": 50},
             },
@@ -362,18 +364,21 @@ TOOLS: dict[str, dict[str, Any]] = {
     "rage_scan": {
         "description": (
             "显式触发一次本地扫描/增量扫描。只在用户要求刷新数据时调用；"
-            "默认扫 Claude Code 和 Codex，可附加 Claude.ai/ChatGPT 导出路径。"
+            "默认扫描已适配的本地会话，可附加 Claude.ai/ChatGPT 导出路径。"
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "sources": {
                     "type": "string",
-                    "description": "逗号分隔，默认 claude_code,codex,antigravity",
+                    "description": "逗号分隔，默认 " + ",".join(pipeline.DEFAULT_LOCAL_SOURCES),
                 },
                 "claude_root": {"type": "string"},
                 "codex_home": {"type": "string"},
                 "antigravity_root": {"type": "string", "description": "Antigravity 数据目录；默认自动找 IDE / CLI / Orca"},
+                "qoder_db": {"type": "string", "description": "Qoder 桌面客户端的 main.sqlite"},
+                "dsh_root": {"type": "string", "description": "DeepSeek Harness 会话目录"},
+                "pi_root": {"type": "string", "description": "Pi 会话目录"},
                 "claude_ai": {"type": "string", "description": "Claude.ai conversations.json"},
                 "chatgpt": {"type": "string", "description": "ChatGPT conversations.json"},
                 "reset": {

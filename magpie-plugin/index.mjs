@@ -7,6 +7,7 @@ import { api, writeSnapshot } from "./daemon.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pageFile = join(here, "page", "data.js");
+const sourceIds = ["claude_code", "codex", "antigravity", "qoder", "deepseek_harness", "pi", "claude_ai", "chatgpt", "magpie"];
 
 let timer = null;
 
@@ -77,7 +78,7 @@ export const RageMonitorPlugin = async (input, options) => {
             period: { type: "string", description: "7d / 30d / 90d / all，默认 all" },
             source: {
               type: "string",
-              enum: ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt", "magpie"],
+              enum: sourceIds,
             },
             events_only: { type: "boolean", default: false },
             semantic: { type: "boolean", default: false },
@@ -126,7 +127,7 @@ export const RageMonitorPlugin = async (input, options) => {
           date_to: { type: "string", description: "自定义结束日期 YYYY-MM-DD" },
           source: {
             type: "string",
-            enum: ["claude_code", "codex", "antigravity", "claude_ai", "chatgpt", "magpie"],
+            enum: sourceIds,
           },
           sources: { type: "string", description: "逗号分隔多来源筛选" },
           min_model_n: { type: "integer", minimum: 1, default: 50 },
@@ -156,16 +157,16 @@ export const RageMonitorPlugin = async (input, options) => {
       },
       rage_scan: {
         description:
-          "显式触发一次本地扫描（默认 Claude Code + Codex）。只在用户要求刷新数据时调用；会写本机 SQLite。",
+          "显式扫描已适配的本地会话。只在用户要求刷新数据时调用；会写本机 SQLite。",
         args: args({
-          sources: { type: "string", description: "逗号分隔，默认 claude_code,codex,antigravity" },
+          sources: { type: "string", description: "逗号分隔；留空使用本地服务的默认来源" },
           reset: { type: "boolean", default: false },
         }),
-        async execute(value) {
+        async execute(value = {}) {
           const result = await api("/api/scan", {
             method: "POST",
             body: {
-              sources: value.sources || "claude_code,codex,antigravity",
+              sources: value.sources,
               reset: Boolean(value.reset),
             },
             timeout: 120000,

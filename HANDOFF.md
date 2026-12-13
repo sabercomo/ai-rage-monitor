@@ -4,6 +4,18 @@
 
 **私有仓库：** https://github.com/sabercomo/ai-rage-monitor （private，main 已推送）
 
+**2026-12-13 新增 Pi，并核查其他 harness**：
+- Pi 进入默认扫描。缺省读 `~/.pi/agent/sessions/`；支持客户端目录环境变量及 CLI/MCP/HTTP 显式覆盖。读取最后保存的树分支或早期线性会话，排除工具、扩展自定义消息、技能/附件块及 fork 复制的前缀。不能识别没有来源标记、却被扩展写成普通用户消息的内容。
+- 在隔离 HOME / SQLite 中用[公开原生 Pi 会话](https://huggingface.co/datasets/MaxDevv/real-pi-coding-agent-traces-sessions)验证：**10 个会话、14 条用户消息、15 条可见助手消息，0 错误**（早期线性和 v3；排除标为 synthetic 的记录）。默认 CLI、HTTP 重扫、MCP stdio 和来源筛选一致，重扫 ID 不变，源文件哈希不变；另有 3 个断链样本被拒收。单元测试覆盖分叉、fork、旧格式和不成功扫描不修剪；Python 113 项、Magpie 12 项通过。
+- 本机 Rage 服务已平滑重启，端口和 token 不变，Magpie 仍启用、已同步页面资源。公开样本仅留在本机忽略目录的隔离验证库，正式库没有 Pi 样本。这台 Mac 的实际 Pi 用户历史尚未验证；没有重建原生壳。
+- 跨产品调研见[数据来源](docs/guide.md#待验证的本地来源)。OpenCode 本机 6 个会话壳、75 条模型切换记录、0 条用户/助手对话；其他候选未拿到可核对的原生用户轮次与注入区分方案，因此没有加入默认扫描。
+
+**2026-12-13 新增 Qoder / DeepSeek Harness 本地来源**：
+- CLI、MCP、HTTP 的默认扫描共享适配器和路径；Qoder 读 macOS 桌面端 SQLite（`--qoder-db` 覆盖），DeepSeek Harness 读 `~/.dsh/sessions` 下的多帧 v4 Zstandard 文件（`--dsh-root` 覆盖）。跳过系统/工具注入、审批回执、仅种子或委派会话；Qoder 只读普通会话里的真实用户输入和可见回复。无上传，不改源文件，不新增强制依赖。
+- 真实本机数据在隔离库用 CLI、HTTP 扫描与筛选核验，两次扫描 ID 和数量一致：**Qoder 1 会话 / 1 条用户消息 / 0 条可见助手回复；DeepSeek Harness 9 会话 / 45 条用户消息 / 311 条可见助手消息**（12 个文件中 3 个没有用户对话）。两源均 0 扫描错误、0 事件；与导入前正式库在「同文本、时间差 5 分钟内」未发现候选重复，不等于已实现跨来源通用去重。
+- 已备份并只增量导入这两个来源到正式库，未重扫其他来源，原记录保留；SQLite 完整性及外键检查通过。本地 HTTP 已重启，完整报告两种风格、小组件和新来源筛选接口可访问；Magpie 页面资源已同步且保留私密快照。Python 109 项、Magpie 12 项测试通过。解码实测走本机 Node.js，Python 3.14 / 系统 `zstd` 后备未实机验证；Windows / Linux 的新来源路径未实机验证。
+- WorkBuddy 的本机迁移工具指向国内版 `~/.workbuddy` 或国际版 `~/.workbuddy-ai`（或 `WORKBUDDY_CONFIG_DIR`）：`workbuddy.db` 存会话元数据，`projects/**/*.jsonl` 存消息。本机未找到这套历史；WorkBuddy Plus 只有任务、页面与用量数据，不能当聊天接入，现有 Magpie 实时方式不变。当时本机没有 Pi 会话样本；当前接入状态见上文。
+
 **2026-12-13 时间周期 / 数据来源筛选与彩蛋更新**：
 - **后端筛选与偏好**：`store.py` 新增 `prefs.json`（0600，支持 `RAGE_PREFS`）保存 `default_range`（`today / 7d / 30d / 90d / all`）、`remember_last`、`last_range`、`menubar_badge`（`7d / today / follow`）；`aggregate.py` 扩展 `range_key`、`date_from/date_to`（本地自然日单日与区间）、多选 `sources`、`all_sources_in_period`、四档诚实降级（`empty / small_sample / insufficient_history / all / percentile`）、自适应趋势粒度（单日按小时、2–31 天按日、32–120 天按周、>120 天按月）、单日 `hourly_24` 及小样本活跃模型回退（正式模型 `<2` 时展示 `n >= 3` 并标小样本）。`server.py` 新增 `GET/POST /api/prefs`，`/api/summary` 支持 `range/from/to/sources/badge=1`；CLI `rage stats` 新增 `--today / --from / --to` 与逗号多源；MCP `rage_summary` 与 Magpie `rage_status / rage_compare` 同步支持。
 - **双皮肤报告页与 400×640 小组件**：整活版（`report.html`）、简洁版（`report-simple.html`）页头常驻紧凑筛选条（贴合字宽的自适应按钮、整活版漫画黄 `#FFD400` 硬投影、简洁版柔玫瑰红高亮、多选来源浮层带本区间计数与悬停「仅看」/「恢复全部」；点击按日趋势柱子支持单日下钻与返回胶囊；单日自动切 24h 条形热力图）；简洁版将 4 列元数据条与双栏总览断点下调至 `700px`，754px 半屏/侧栏仍保持 4 列 + 左右双栏；小组件（`mockups/menubar.html` → `compact.html`）顶行保持 `破防指数 [📅][🗂] ⋯⋯ [等级徽标靠右]`，底部右下角「退出应用」在未置顶与置顶态均常驻（macOS `AppDelegate.swift` 已同步补齐弹窗与报告窗的 `quit` / `prefsChanged` 回调，角标读取 `badge=1`）。Magpie 只读侧栏禁用筛选触发器并提示仅限本地报告自由筛选。
@@ -55,7 +67,7 @@ src/rage/
   server.py                    # rage serve：127.0.0.1 + token + runtime.json + HTTP/SSE
   mcp_server.py                # rage-mcp：stdio JSON-RPC
   data/lexicon_zh.json         # 中文词库 v0.3
-  ingest/{claude_code,codex,antigravity,claude_ai,chatgpt}.py
+  ingest/{claude_code,codex,antigravity,qoder,deepseek_harness,pi,claude_ai,chatgpt}.py
   web/                         # compact.html/js、report.html（整活）、report-simple.html（简洁）、report-common.js、report.js、report-simple.js、vendor/tailwindcss.js
 tests/                         # 100 个 Python 测试（含复核缓存与并发保护）
 tools/                         # build_web.py、make_tray_icons.py、serve_dev.sh

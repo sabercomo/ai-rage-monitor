@@ -163,6 +163,9 @@ ingest → pipeline / lexicon → store (SQLite)
 | Claude Code | `~/.claude/projects/**/*.jsonl` | 跳过 sidechain、meta、tool_result、slash command 和系统注入标签 |
 | Codex | `~/.codex/sessions`、`~/.codex/archived_sessions` | 只取真实用户消息，剔除 AGENTS.md、developer 注入和附件头 |
 | Antigravity | `~/.gemini/antigravity`、`~/.gemini/antigravity-cli`、`~/Library/Application Support/orca/agy-sessions`；每个会话一个 SQLite | 用户轮为 `steps.step_type = 14`；assistant 文本不可靠，只贡献用户消息 |
+| Qoder | macOS `~/Library/Application Support/com.qoder.app.stable/main.sqlite` | 只读普通桌面会话的用户输入和可见助手正文；可用 `--qoder-db` 覆盖 |
+| DeepSeek Harness | `~/.dsh/sessions/**/session.v4.jsonl.zstd` | 只读 v4 主会话；Zstandard 用 Python 3.14+ 或本机现成解码器，不新增硬依赖 |
+| Pi | `~/.pi/agent/sessions/**/*.jsonl`；可用 `--pi-root` 指定目录 | 读最后保存的分支，跳过复制的 fork 上下文和工具/扩展注入；已用公开原生会话本地验证，样本不进入个人库 |
 | Claude.ai | 导出 ZIP 里的 `conversations.json` | 导出没有逐条模型，归为「未记录（Claude.ai）」 |
 | ChatGPT | 导出 ZIP 里的 `conversations.json` | 从 `mapping` + `current_node` 还原当前分支；尚未用真实导出验证 |
 | Magpie | 插件 hooks → `POST /api/ingest` | 只收插件安装后的实时轮次；只认 `local` / `magpie-key`，默认跳过子代理，5 分钟去重；历史不回填 |
@@ -173,13 +176,10 @@ ingest → pipeline / lexicon → store (SQLite)
 
 | 产品 | 本机证据 | 算不算 / 怎么算 |
 |---|---|---|
-| Qoder | `~/Library/Application Support/com.qoder.app.stable/main.sqlite` 有 `chat_sessions`、`chat_session_messages` | **算**；优先接，尚未写 parser |
-| DeepSeek Harness | `~/.dsh/sessions/**/session.v4.jsonl.zstd`，本机 12 个会话 | **算**；尚未接。需要 zstd 解码方案，核心目前 stdlib-only，不要把 `zstandard` 变成硬依赖 |
-| WorkBuddy | `~/.config/workbuddy-plus/state.json` 是任务 / 额度 / 页面状态，不是对话内容 | 走 Magpie 时**算作 `magpie`**；不单独建源 |
+| WorkBuddy | 本机迁移工具列出 `~/.workbuddy/`、`~/.workbuddy-ai/` 下的 `workbuddy.db` 和 `projects/**.jsonl`；本机未找到这两套历史或自定义目录，WorkBuddy Plus 的状态/用量不算对话 | 独立客户端历史待真实样本验证；走 Magpie 时算作 `magpie` |
 | 豆包 / DoubaoWork | 独立 App 的 `sdk_storage/common.db` 只有 settings；聊天不在明文表里 | 走 Magpie 时**算作 `magpie`**；独立 App 历史暂不算源 |
 | Orca | `orchestration.db`、`agent-session-domain.db`、`agy-sessions/` | **编排壳**；底层 Claude Code / Codex / Antigravity 已覆盖，避免重复计数 |
 | T3 Code | 本机未安装，无会话目录 | 规则上算；有本地日志后再评估 |
-| Pi | 本机未发现安装或会话目录 | 同上 |
 | 其他已装 harness | Gemini CLI、Qwen、iFlow、Kiro、Trae、Roo、Continue、Pochi 等目录存在 | 按 3.1 逐个审计；有可读会话才接，不要凭目录名假定有对话 |
 
 ### 3.4 新增一个来源
@@ -188,7 +188,7 @@ ingest → pipeline / lexicon → store (SQLite)
 2. 在 `src/rage/ingest/<name>.py` 实现 `iter_conversations(root) -> Iterator[Conversation]`，只产出 `Conversation` / `Message`，不要直接写库。
 3. 过滤 harness 注入；拿不准的宁可跳过（项目原则：宁可漏，不误报）。
 4. 加 fixture（虚构或脱敏）和测试：至少覆盖一条真实用户消息、一条 harness 注入、assistant 缺失 / 存在。
-5. 注册：`SOURCE_ORDER`、`SOURCE_LABELS`、`default_*_roots()`、CLI 参数和 `VALID_SOURCES`、MCP schema、server 的 `sources` 处理。
+5. 注册：`pipeline._LOCAL_READERS` / `default_local_paths()`、`aggregate.SOURCE_LABELS`，并同步必要的路径覆盖参数和插件来源字段；CLI、MCP 和 HTTP 共用默认来源。
 6. 用真实本机会话跑一次 `rage scan` / `stats`，报告匹配到的会话数和消息数；只跑 fixture 不算验证。
 7. 更新 README 的数据源表、HANDOFF 的验证状态；不要改样稿里的虚构数字。
 

@@ -14,18 +14,14 @@ SOURCE_LABELS = {
     "claude_code": "Claude Code",
     "codex": "Codex",
     "antigravity": "Antigravity",
+    "qoder": "Qoder",
+    "deepseek_harness": "DeepSeek Harness",
+    "pi": "Pi",
     "claude_ai": "Claude.ai",
     "chatgpt": "ChatGPT",
     "magpie": "Magpie",
 }
-CANONICAL_SOURCE_ORDER = (
-    "claude_code",
-    "codex",
-    "antigravity",
-    "claude_ai",
-    "chatgpt",
-    "magpie",
-)
+CANONICAL_SOURCE_ORDER = tuple(SOURCE_LABELS)
 
 
 def wilson(events: int, total: int, z: float = 1.96) -> tuple[float, float]:

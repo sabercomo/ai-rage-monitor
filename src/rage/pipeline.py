@@ -11,20 +11,27 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import feedback, store
-from .ingest import antigravity, chatgpt, claude_ai, claude_code, codex
+from .aggregate import SOURCE_LABELS
+from .ingest import antigravity, chatgpt, claude_ai, claude_code, codex, deepseek_harness, pi, qoder
 from .lexicon import Lexicon, ScoreResult
 from .models import Conversation, Message
 from .text import parse_iso, strip_tags
 
-SOURCE_ORDER = ("claude_code", "codex", "antigravity", "claude_ai", "chatgpt")
-SOURCE_LABELS = {
-    "claude_code": "Claude Code",
-    "codex": "Codex",
-    "antigravity": "Antigravity",
-    "claude_ai": "Claude.ai",
-    "chatgpt": "ChatGPT",
-    "magpie": "Magpie",
+_LOCAL_READERS = {
+    "claude_code": claude_code.iter_conversations,
+    "codex": codex.iter_conversations,
+    "antigravity": antigravity.iter_conversations,
+    "qoder": qoder.iter_conversations,
+    "deepseek_harness": deepseek_harness.iter_conversations,
+    "pi": pi.iter_conversations,
 }
+DEFAULT_LOCAL_SOURCES = tuple(_LOCAL_READERS)
+_FILE_READERS = {
+    **_LOCAL_READERS,
+    "claude_ai": claude_ai.iter_conversations,
+    "chatgpt": chatgpt.iter_conversations,
+}
+SOURCE_ORDER = tuple(_FILE_READERS)
 
 
 def default_antigravity_roots() -> list[Path]:
@@ -48,6 +55,19 @@ def default_antigravity_roots() -> list[Path]:
         if root.exists() and root not in seen:
             seen.append(root)
     return seen
+
+
+def default_local_paths() -> dict[str, Path | list[Path] | None]:
+    home = Path.home()
+    qoder_db = home / "Library/Application Support/com.qoder.app.stable/main.sqlite"
+    return {
+        "claude_code": home / ".claude" / "projects",
+        "codex": home / ".codex",
+        "antigravity": default_antigravity_roots(),
+        "qoder": qoder_db if sys.platform == "darwin" else None,
+        "deepseek_harness": home / ".dsh" / "sessions",
+        "pi": pi.default_root(),
+    }
 
 
 @dataclass
@@ -207,22 +227,14 @@ def _iter_source(
     path: Path | list[Path],
     max_files: int | None,
 ) -> Iterable[Conversation]:
-    if source == "claude_code":
-        return claude_code.iter_conversations(path, max_files=max_files)
-    if source == "codex":
-        return codex.iter_conversations(path, max_files=max_files)
-    if source == "claude_ai":
-        return claude_ai.iter_conversations(path, max_files=max_files)
-    if source == "chatgpt":
-        return chatgpt.iter_conversations(path, max_files=max_files)
-    if source == "antigravity":
-        roots = path if isinstance(path, (list, tuple)) else [path]
-        return (
-            conversation
-            for root in roots
-            for conversation in antigravity.iter_conversations(root, max_files=max_files)
-        )
-    return ()
+    reader = _FILE_READERS.get(source)
+    if reader is None:
+        return ()
+    roots = path if isinstance(path, list) else [path]
+    return (
+        conversation for root in roots
+        for conversation in reader(root, max_files=max_files)
+    )
 
 
 def rescore(
@@ -326,12 +338,12 @@ def scan(
     db_path: str | Path,
     *,
     sources: Iterable[str] = SOURCE_ORDER,
-    paths: dict[str, str | Path | list[Path]] | None = None,
+    paths: dict[str, str | Path | list[Path] | None] | None = None,
     max_files: int | None = None,
     reset: bool = False,
     lexicon_path: str | Path | None = None,
 ) -> dict:
-    paths = paths or {}
+    paths = default_local_paths() if paths is None else paths
     lex = Lexicon.load_default() if lexicon_path is None else Lexicon.load(lexicon_path)
     conn = store.connect(db_path)
     lex.reviewer = feedback.cached_reviewer(conn)

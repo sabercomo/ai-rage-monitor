@@ -30,7 +30,7 @@ rage stats --all --top 0
 rage serve --open
 ```
 
-1. `rage scan` 默认查找 Claude Code、Codex 和 Antigravity 的本地记录，跳过不存在的路径。**扫描会把可解析的对话文本写入本机数据库**，不会修改源日志。
+1. `rage scan` 默认查找 Claude Code、Codex、Antigravity、Qoder、DeepSeek Harness 和 Pi 的本地记录，跳过不存在的路径。**扫描会把可解析的对话文本写入本机数据库**，不会修改源日志。
 2. `rage stats --all --top 0` 先看全部历史汇总，不在终端列出案发摘录。去掉 `--top 0` 可看高分案例。
 3. `rage serve --open` 启动本地服务并打开报告。若已有实例，命令会打印现有地址，复制到浏览器即可。地址里有访问令牌，不要公开分享。前台服务可用 `Ctrl+C` 停止。
 
@@ -78,20 +78,24 @@ PYTHONPATH=src python3 -m rage serve --open
 
 ## 数据来源
 
-**来源**指对话记录来自哪个工具，**模型**指回复由谁生成。比如在 Codex 里切换模型，来源仍然是 Codex。前五种来源读取文件，Magpie 由网关实时写入。
+**来源**指对话记录来自哪个工具，**模型**指回复由谁生成。比如在 Codex 里切换模型，来源仍然是 Codex。本地会话和导出来源都从文件读取，Magpie 由网关实时写入。MCP 只提供查询和触发扫描的入口，不会自动发现任意 Agent 的历史。
 
 | 来源 | 标识 | 怎么读取 | 覆盖范围 |
 | --- | --- | --- | --- |
 | Claude Code | `claude_code` | `~/.claude/projects/**/*.jsonl` | 跳过旁支、元消息、工具结果和系统注入；可用 `--claude-root` 指定目录 |
 | Codex | `codex` | `~/.codex/sessions` 和 `~/.codex/archived_sessions` 下的 `rollout-*.jsonl` | 区分用户输入与环境、附件头和 AGENTS.md 注入；`--codex-home` 指向包含上述子目录的根目录 |
 | Antigravity | `antigravity` | `~/.gemini/antigravity`、`~/.gemini/antigravity-cli` 和 Orca 的 `agy-sessions`；可用 `--antigravity-root` 指定 | 从会话 SQLite 读取用户轮次和可用的模型信息；助手正文不可靠，无法还原完整上下文 |
+| Qoder | `qoder` | macOS 默认 `~/Library/Application Support/com.qoder.app.stable/main.sqlite`；可用 `--qoder-db` 指定数据库文件 | 只读普通桌面会话的用户输入和可见助手文本；不读取 Qoder CLI 统计缓存 |
+| DeepSeek Harness | `deepseek_harness` | `~/.dsh/sessions/**/session.v4.jsonl.zstd`；可用 `--dsh-root` 指定会话根目录 | 只读 v4 格式的主会话，过滤系统注入、工具、审批和分身；保留可见助手文本 |
+| Pi | `pi` | `~/.pi/agent/sessions/` 的 JSONL；支持 `PI_CODING_AGENT_SESSION_DIR`、`PI_CODING_AGENT_DIR` 和显式的 `--pi-root` | 树形会话只读最后保存的分支；不计入 fork 搬过来的旧轮次。过滤工具、摘要、自定义扩展消息与已标注的附件和技能块；早期线性日志也可读 |
 | Claude.ai | `claude_ai` | `--claude-ai` 指向导出后解压的 `conversations.json` | 导出缺少逐条模型名，归为「未记录（Claude.ai）」 |
 | ChatGPT | `chatgpt` | `--chatgpt` 指向导出后解压的 `conversations.json` | 沿 `mapping` 和 `current_node` 还原当前分支；已用测试样例验证，尚未用真实导出验证 |
 | Magpie | `magpie` | [插件](../magpie-plugin/)的异步网关钩子 → `POST /api/ingest` | 只记录启用后符合条件的新轮次，不回填历史；经该网关的工具统一记为 Magpie |
 
 ```bash
-# 只扫描两个来源
-rage scan --sources claude_code,codex
+# 只扫描 Qoder 与 DeepSeek Harness
+rage scan --sources qoder,deepseek_harness
+rage stats --all --source qoder,deepseek_harness
 
 # 只导入两份已解压的导出文件，路径按实际位置替换
 rage scan --sources claude_ai,chatgpt \
@@ -99,7 +103,26 @@ rage scan --sources claude_ai,chatgpt \
   --chatgpt ~/Downloads/chatgpt-export/conversations.json
 ```
 
-不写 `--sources` 时，提供导出路径会在默认三种来源之外追加导入。显式写了 `--sources`，就只扫描列出的来源。网页版聊天需要先自行导出；程序不会登录账号或从云端拉取历史。
+不写 `--sources` 时，提供导出路径会在默认本地来源之外追加导入。显式写了 `--sources`，就只扫描列出的来源。网页版聊天需要先自行导出；程序不会登录账号或从云端拉取历史。
+
+读取 DeepSeek Harness 时优先使用 Python 3.14+ 自带的 Zstandard，其次使用已安装的 `zstd` 或带 Zstandard 支持的 Node.js。没有解码器时，这个来源会报告错误，其他来源继续扫描；不自动安装任何解码器。
+
+如 Pi 使用了项目级自定义 `sessionDir`，用 `rage scan --sources pi --pi-root /实际/sessionDir` 指定，不遍历整个工作区。Pi 扩展能把内容写成普通用户消息；如果日志没有区分这些消息与真人输入的标记，扫描器无法还原其来源。
+
+### 待验证的本地来源
+
+只在真实原生会话能验证人类输入、回复和注入的边界后，才加入默认扫描。以下是接入线索，不是支持列表：
+
+| Harness | 本地读取线索 / 待确认项 |
+| --- | --- |
+| Gemini CLI | [每个项目保存历史](https://geminicli.com/docs/cli/session-management/)；原生记录有旧 JSON 和新 JSONL，需分别核验主会话、工具/注入和子代理。 |
+| OpenCode | [可查询本机数据库路径](https://opencode.ai/docs/cli/#paths)；v1/v2 SQLite 结构不同，需用含真人消息的库验证，不能把模型切换当对话。 |
+| Cline / Continue | Cline 有[本地会话与消息文件](https://github.com/cline/skills/blob/main/skills/cline-session-search/SKILL.md)；Continue [源码有本地历史读写](https://github.com/continuedev/continue/blob/main/core/util/history.ts)。需确认不同宿主/版本的文件和实际输入字段。 |
+| Roo Code / Cursor | Roo Code 任务有[界面消息与 API 历史两份文件](https://openusage.sh/docs/providers/roocode/)；Cursor 的 [IDE、Agent 和 CLI 存储并不统一](https://forum.cursor.com/t/create-a-unified-chat-history-view-across-all-projects/149955)。接入前需用真实会话明确哪份是正文、哪些是重复视图。 |
+| Qwen Code / GitHub Copilot CLI | Qwen 支持 [JSON / JSONL 导出](https://qwenlm.github.io/qwen-code-docs/en/users/features/commands/)；Copilot CLI 有[本地 `session-state/`](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference)。导出、索引和原生记录应分开验证。 |
+| Kiro / Aider / OpenClaw | Kiro CLI 有[版本不同的导出格式](https://kiro.dev/docs/cli/reference/cli-commands/)；Aider 有[工作区 Markdown 历史](https://aider.chat/docs/config/aider_conf.html)，不适合盲扫全部项目；OpenClaw [现行会话用 SQLite，旧记录和归档另存](https://docs.openclaw.ai/session)，还要区分人、自动任务和转发消息。 |
+
+WorkBuddy 当前仅通过 Magpie 接收实时轮次，未接入独立客户端的历史。
 
 ## 读懂报告
 
