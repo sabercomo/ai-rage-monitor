@@ -10,6 +10,9 @@
   --red: #dc2626;
   --red-soft: #fef2f2;
   --red-line: rgba(220, 38, 38, 0.22);
+  --teal: #0d9488;
+  --teal-soft: #f0fdfa;
+  --teal-line: rgba(13, 148, 136, 0.42);
   --yellow: #ffd400;
   --sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
   --num: "DIN Alternate", "Avenir Next Condensed", "Helvetica Neue", var(--sans);
@@ -27,6 +30,9 @@
     --red: #f43f5e;
     --red-soft: rgba(244, 63, 94, 0.12);
     --red-line: rgba(244, 63, 94, 0.35);
+    --teal: #2dd4bf;
+    --teal-soft: rgba(45, 212, 191, 0.12);
+    --teal-line: rgba(45, 212, 191, 0.48);
   }
 }
 
@@ -161,6 +167,45 @@ blockquote {
   overflow-wrap: anywhere;
 }
 .meta { color: var(--muted); font-size: 9px; }
+
+.flag-row { margin-top: 7px; }
+.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 1px dashed var(--teal-line);
+  border-radius: 6px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: help;
+  user-select: none;
+  transition: border-style 0.12s ease;
+}
+.flag:hover,
+.flag:focus-visible { border-style: solid; outline: none; }
+.flag-i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+}
+.flag-sub {
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+  font-size: 9px;
+  color: var(--muted);
+}
 
 .fault {
   margin: 0;

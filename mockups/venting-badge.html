@@ -1,0 +1,1098 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第三方吐槽 · 只读徽标样稿 · AI Rage Monitor</title>
+<style>
+  /* =========================================================
+     样稿外壳
+     ========================================================= */
+  :root {
+    --mock-paper: #F1EEE7;
+    --mock-card: #FFFFFF;
+    --mock-ink: #171717;
+    --mock-ink-2: #57534E;
+    --mock-ink-3: #8A857D;
+    --mock-line: rgba(23, 23, 23, 0.12);
+    --sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --serif: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--mock-paper);
+    color: var(--mock-ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  ::selection { background: #FFD400; color: #141414; }
+  :focus-visible { outline: 3px solid #E61C24; outline-offset: 2px; }
+
+  .mock-head {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 30px 36px 18px;
+  }
+  .mock-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: var(--mock-ink-3);
+  }
+  .mock-kicker .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #00C2FF;
+    border: 1.5px solid #141414;
+  }
+  .mock-head-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    margin-top: 10px;
+  }
+  .mock-head h1 {
+    margin: 0;
+    font-size: clamp(28px, 3.2vw, 40px);
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+    font-weight: 900;
+  }
+  .mock-head h1 .slash { color: #00A878; font-weight: 700; }
+  .mock-head p {
+    margin: 10px 0 0;
+    max-width: 62ch;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--mock-ink-2);
+  }
+  .mock-head code {
+    font-family: var(--mono);
+    font-size: 0.92em;
+    background: rgba(20, 20, 20, 0.07);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .mock-stamp {
+    flex: none;
+    width: 78px;
+    height: 78px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 14px;
+    font-weight: 900;
+    line-height: 1.1;
+    color: #E61C24;
+    border: 2.5px solid #E61C24;
+    border-radius: 50%;
+    transform: rotate(7deg);
+    opacity: 0.85;
+  }
+  .mock-stamp small {
+    font-family: var(--mono);
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  .mock-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--mock-line);
+  }
+  .mock-tab {
+    border: 1.5px solid rgba(20, 20, 20, 0.22);
+    background: #FFFFFF;
+    color: var(--mock-ink-2);
+    border-radius: 9px;
+    padding: 7px 13px;
+    font-size: 12px;
+    font-weight: 700;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .mock-tab:hover { border-color: #141414; color: #141414; }
+  .mock-tab[aria-pressed="true"] {
+    background: #171717;
+    border-color: #171717;
+    color: #FFFFFF;
+  }
+  .mock-fine {
+    margin: 10px 0 0;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+    color: var(--mock-ink-3);
+  }
+  .view { display: none; }
+  .view.active { display: block; }
+  .canvas { padding: 26px 36px 54px; border-top: 1px solid rgba(20, 20, 20, 0.08); }
+  .canvas-inner { max-width: 1208px; margin: 0 auto; }
+
+  /* =========================================================
+     整活版 · 参照 mockups/index.html 的证物袋
+     ========================================================= */
+  .fun-canvas {
+    --bg: #FFF8E7;
+    --card: #FFFFFF;
+    --card-red: #FFE5E5;
+    --yellow: #FFD400;
+    --red: #E61C24;
+    --cyan: #00C2FF;
+    --ink: #141414;
+    --ink-2: #3F3F46;
+    --ink-3: #666670;
+    --border: 3px solid #141414;
+    --border-thin: 2px solid #141414;
+    --shadow: 6px 6px 0 #141414;
+    --shadow-sm: 4px 4px 0 #141414;
+    --hazard: repeating-linear-gradient(-45deg, #FFD400 0 12px, #141414 12px 24px);
+    background-color: var(--bg);
+    background-image: radial-gradient(rgba(20, 20, 20, 0.14) 1.2px, transparent 1.2px);
+    background-size: 18px 18px;
+    color: var(--ink);
+  }
+  .fun-canvas .sec-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .fun-canvas .sec-kicker {
+    margin: 0 0 5px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: var(--red);
+  }
+  .fun-canvas .sec-head h2 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+  }
+  .fun-canvas .sec-sub {
+    margin: 5px 0 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .fun-canvas .sticker {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    font-size: 12px;
+    font-weight: 800;
+    border: var(--border-thin);
+    border-radius: 6px;
+    box-shadow: 2px 2px 0 var(--ink);
+    background: var(--yellow);
+    color: var(--ink);
+  }
+  .fun-canvas .sticker-dark { background: var(--ink); color: var(--yellow); }
+  .fun-canvas .cases-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .fun-canvas .case-card {
+    background: var(--card);
+    border: var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 0 20px 20px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  .fun-canvas .case-tape {
+    height: 10px;
+    background: var(--hazard);
+    margin: 0 -20px 16px;
+    border-bottom: 2px solid var(--ink);
+  }
+  .fun-canvas .case-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--ink-3);
+  }
+  .fun-canvas .case-no { color: var(--red); }
+  .fun-canvas .case-quote {
+    margin: 16px 0 14px;
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.6;
+  }
+  .fun-canvas .case-quote mark {
+    background: var(--yellow);
+    padding: 0 4px;
+    border-bottom: 2px solid var(--ink);
+  }
+  .fun-canvas .case-tags {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: auto;
+  }
+  .fun-canvas .case-flag-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    min-height: 24px;
+  }
+  .fun-canvas .flag-arrow {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink-3);
+  }
+  .fun-canvas .case-context {
+    margin: 10px 0 14px;
+    padding-top: 10px;
+    border-top: 2px dashed var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+    line-height: 1.55;
+  }
+  .fun-canvas .comic-btn {
+    align-self: flex-start;
+    border: var(--border-thin);
+    border-radius: 8px;
+    background: var(--card);
+    box-shadow: 3px 3px 0 var(--ink);
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 800;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  .fun-canvas .comic-btn:hover {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--ink);
+  }
+
+  /* 整活版徽标：虚线旁注，不是分类贴纸 */
+  .fun-canvas .flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--ink);
+    background: #E9FBFF;
+    border: 2px dashed var(--ink);
+    border-radius: 7px;
+    transform: rotate(-1deg);
+    cursor: help;
+    user-select: none;
+    white-space: nowrap;
+    transition: background-color 0.12s ease, border-style 0.12s ease;
+  }
+  .fun-canvas .flag:hover,
+  .fun-canvas .flag:focus-visible,
+  .fun-canvas .flag.is-hover {
+    background: #D4F7FF;
+    border-style: solid;
+    outline: none;
+  }
+  .fun-canvas .flag-i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: 13px;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    background: var(--cyan);
+    font-family: var(--sans);
+    font-size: 8px;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .fun-canvas .flag-sub {
+    font-family: var(--sans);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--ink-3);
+    border-left: 1.5px solid rgba(20, 20, 20, 0.25);
+    padding-left: 6px;
+  }
+
+  /* =========================================================
+     简洁版 · Editorial Paper / Obsidian Telemetry
+     ========================================================= */
+  .simple-canvas {
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+  .simple-canvas[data-theme="light"] {
+    --bg-canvas: #F6F5F1;
+    --bg-card: #FFFFFF;
+    --bg-subtle: #F9F8F5;
+    --bg-muted: #EFECE6;
+    --border-hairline: rgba(17, 24, 39, 0.08);
+    --border-strong: rgba(17, 24, 39, 0.16);
+    --ink-primary: #111827;
+    --ink-secondary: #525866;
+    --ink-tertiary: #7B818F;
+    --accent-red: #DC2626;
+    --accent-teal: #0D9488;
+    --accent-teal-soft: #F0FDFA;
+    --flag-border: rgba(13, 148, 136, 0.42);
+    --shadow-card: 0 1px 2px rgba(17, 24, 39, 0.04), 0 8px 24px -12px rgba(17, 24, 39, 0.06);
+    --tooltip-bg: rgba(17, 24, 39, 0.94);
+    --mark-bg: linear-gradient(transparent 58%, rgba(225, 29, 72, 0.2) 58%);
+    background: var(--bg-canvas);
+    color: var(--ink-primary);
+  }
+  .simple-canvas[data-theme="dark"] {
+    --bg-canvas: #0B0D11;
+    --bg-card: #13161C;
+    --bg-subtle: #181C24;
+    --bg-muted: #202530;
+    --border-hairline: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --ink-primary: #F3F4F6;
+    --ink-secondary: #9CA3AF;
+    --ink-tertiary: #6B7280;
+    --accent-red: #F43F5E;
+    --accent-teal: #2DD4BF;
+    --accent-teal-soft: rgba(45, 212, 191, 0.12);
+    --flag-border: rgba(45, 212, 191, 0.48);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px -12px rgba(0, 0, 0, 0.5);
+    --tooltip-bg: rgba(24, 28, 36, 0.96);
+    --mark-bg: linear-gradient(transparent 58%, rgba(244, 63, 94, 0.34) 58%);
+    background: var(--bg-canvas);
+    color: var(--ink-primary);
+  }
+  .simple-canvas .sec-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .simple-canvas .sec-kicker {
+    margin: 0 0 6px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent-red);
+  }
+  .simple-canvas .sec-head h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+  .simple-canvas .sec-sub {
+    margin: 6px 0 0;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--ink-secondary);
+  }
+  .simple-canvas .simple-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid var(--border-hairline);
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--ink-tertiary);
+    background: var(--bg-card);
+  }
+  .simple-canvas .simple-badge::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-teal);
+  }
+  .simple-canvas .cases-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .simple-canvas .simple-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: var(--bg-card);
+    border: 1px solid var(--border-hairline);
+    border-radius: 20px;
+    box-shadow: var(--shadow-card);
+    padding: 24px;
+  }
+  .simple-canvas .simple-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink-tertiary);
+  }
+  .simple-canvas .simple-no {
+    font-weight: 700;
+    color: var(--accent-red);
+  }
+  .simple-canvas .simple-model {
+    margin-top: 4px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--ink-secondary);
+  }
+  .simple-canvas .simple-quote {
+    margin: 20px 0;
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.75;
+    color: var(--ink-primary);
+  }
+  .simple-canvas .simple-quote mark {
+    background: var(--mark-bg);
+    padding: 0 1px;
+    color: inherit;
+  }
+  .simple-canvas .simple-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .simple-canvas .simple-tag {
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+  }
+  .simple-canvas .simple-flag-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 12px;
+  }
+  .simple-canvas .simple-context {
+    margin: 0 0 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-hairline);
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--ink-tertiary);
+  }
+  .simple-canvas .simple-link {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    background: none;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-primary);
+  }
+  .simple-canvas .simple-link span { color: var(--accent-red); }
+
+  /* 简洁版徽标：teal 虚线，不抢分类 pill 的注意力 */
+  .simple-canvas .s-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border: 1px dashed var(--flag-border);
+    border-radius: 7px;
+    background: var(--accent-teal-soft);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--accent-teal);
+    cursor: help;
+    user-select: none;
+    white-space: nowrap;
+    transition: border-style 0.12s ease, background-color 0.12s ease;
+  }
+  .simple-canvas .s-flag:hover,
+  .simple-canvas .s-flag:focus-visible,
+  .simple-canvas .s-flag.is-hover {
+    border-style: solid;
+    background: var(--accent-teal-soft);
+    outline: none;
+  }
+  .simple-canvas .s-flag-i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    font-family: var(--sans);
+    font-size: 8px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .simple-canvas .s-flag-sub {
+    padding-left: 6px;
+    border-left: 1px solid var(--border-hairline);
+    font-size: 10px;
+    color: var(--ink-tertiary);
+  }
+
+  /* 简洁版里的说明卡也跟着明暗主题走 */
+  .simple-canvas .spec-card {
+    background: var(--bg-card);
+    border-color: var(--border-hairline);
+  }
+  .simple-canvas .spec-card h3 { color: var(--ink-primary); }
+  .simple-canvas .spec-card p,
+  .simple-canvas .spec-note,
+  .simple-canvas .spec-bullets { color: var(--ink-secondary); }
+  .simple-canvas .spec-kicker { color: var(--ink-tertiary); }
+  .simple-canvas .spec-stage {
+    background: var(--bg-subtle);
+    border-color: var(--border-hairline);
+  }
+  .simple-canvas .spec-note { border-top-color: var(--border-hairline); }
+  .simple-canvas .spec-note b { color: var(--ink-primary); }
+  .simple-canvas .spec-bullets li::before { background: var(--accent-teal); }
+  .simple-canvas .spec-bullets .no::before { background: var(--accent-red); }
+
+  /* =========================================================
+     徽标特写 / 放置说明
+     ========================================================= */
+  .spec-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.9fr 0.95fr;
+    gap: 18px;
+    margin-top: 26px;
+  }
+  .spec-card {
+    border-radius: 14px;
+    padding: 18px;
+    background: #FFFFFF;
+    border: 1px solid rgba(20, 20, 20, 0.12);
+  }
+  .spec-card h3 {
+    margin: 0 0 4px;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .spec-card p {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.65;
+    color: #6B665E;
+  }
+  .spec-card .spec-kicker {
+    margin-bottom: 8px;
+    font-family: var(--mono);
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #8A857D;
+  }
+  .spec-stage {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    min-height: 62px;
+    margin: 14px 0 10px;
+    padding: 14px;
+    border-radius: 10px;
+    background: #F7F4ED;
+    border: 1px dashed rgba(20, 20, 20, 0.15);
+  }
+  .spec-stage .fun-canvas,
+  .spec-stage .simple-canvas { padding: 0; background: transparent; background-image: none; }
+  .spec-note {
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(20, 20, 20, 0.08);
+    font-size: 11px;
+    line-height: 1.65;
+    color: #6B665E;
+  }
+  .spec-note b { color: #141414; }
+  .spec-bullets {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 11.5px;
+    line-height: 1.7;
+    color: #57534E;
+  }
+  .spec-bullets li { position: relative; padding-left: 14px; }
+  .spec-bullets li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.65em;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #00A878;
+  }
+  .spec-bullets .no::before { background: #E61C24; }
+
+  .modal-demo {
+    margin-top: 12px;
+    border: 2px solid #141414;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #FFFFFF;
+  }
+  .modal-demo-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 11px 12px;
+    background: #FFF3B0;
+    border-bottom: 2px solid #141414;
+  }
+  .modal-demo-head strong { display: block; font-size: 12px; font-weight: 900; }
+  .modal-demo-head small {
+    display: block;
+    margin-top: 3px;
+    font-family: var(--mono);
+    font-size: 8.5px;
+    color: #666670;
+  }
+  .modal-demo-body {
+    padding: 10px 12px;
+    font-size: 10.5px;
+    line-height: 1.6;
+    color: #3F3F46;
+  }
+  .simple-modal-demo {
+    margin-top: 12px;
+    border: 1px solid var(--border-hairline);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--bg-card);
+  }
+  .simple-modal-demo-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px;
+    border-bottom: 1px solid var(--border-hairline);
+  }
+  .simple-modal-demo-head strong { display: block; font-size: 12px; font-weight: 600; }
+  .simple-modal-demo-head small {
+    display: block;
+    margin-top: 3px;
+    font-family: var(--mono);
+    font-size: 8.5px;
+    color: var(--ink-tertiary);
+  }
+  .simple-modal-demo-body {
+    padding: 10px 12px;
+    font-size: 10.5px;
+    line-height: 1.65;
+    color: var(--ink-tertiary);
+  }
+
+  /* 浮动 tooltip */
+  .mock-tooltip {
+    position: fixed;
+    z-index: 100;
+    max-width: 286px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #141414;
+    color: #FFFFFF;
+    border: 2px solid #FFD400;
+    box-shadow: 4px 4px 0 #E61C24;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.6;
+    opacity: 0;
+    transform: translateY(4px);
+    pointer-events: none;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+  }
+  .mock-tooltip.show { opacity: 1; transform: translateY(0); }
+  body[data-view="simple"] .mock-tooltip {
+    background: rgba(17, 24, 39, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 12px 32px -8px rgba(17, 24, 39, 0.35);
+    font-weight: 500;
+  }
+
+  @media (max-width: 980px) {
+    .mock-head, .canvas { padding-left: 20px; padding-right: 20px; }
+    .mock-head-row { flex-direction: column; }
+    .mock-stamp { display: none; }
+    .fun-canvas .cases-grid,
+    .simple-canvas .cases-grid,
+    .spec-grid { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: 0.001ms !important; }
+  }
+</style>
+</head>
+<body data-view="fun">
+
+<header class="mock-head">
+  <div class="mock-kicker"><span class="dot"></span> AI RAGE MONITOR · 徽标样稿</div>
+  <div class="mock-head-row">
+    <div>
+      <h1>第三方吐槽 <span class="slash">/</span> 只读标记</h1>
+      <p>给「案发现场」加一枚复查线索。只写 <code>flags</code>，不改分数、不改破防判定；它不是新的分类标签。</p>
+    </div>
+    <div class="mock-stamp">样稿<br><small>虚构数据</small></div>
+  </div>
+  <div class="mock-tabs" role="group" aria-label="界面风格">
+    <button type="button" class="mock-tab" data-target="fun" data-theme="" aria-pressed="true">整活版</button>
+    <button type="button" class="mock-tab" data-target="simple" data-theme="light" aria-pressed="false">简洁版 · 明</button>
+    <button type="button" class="mock-tab" data-target="simple" data-theme="dark" aria-pressed="false">简洁版 · 暗</button>
+  </div>
+  <p class="mock-fine">样稿对话为虚构 · 未改现有报告源码 · 徽标只在 venting 标记存在时出现</p>
+</header>
+
+<main>
+  <!-- ======================================================
+       整活版
+       ====================================================== -->
+  <section id="view-fun" class="view active">
+    <div class="canvas fun-canvas">
+      <div class="canvas-inner">
+        <div class="sec-head">
+          <div>
+            <p class="sec-kicker">CASE FILE / 证物袋</p>
+            <h2>案发现场</h2>
+            <p class="sec-sub">三条原始证据，连同上一轮 AI 干了什么。样稿对话为虚构。</p>
+          </div>
+          <span class="sticker sticker-dark">💀 我已老实</span>
+        </div>
+
+        <div class="cases-grid">
+          <article class="case-card">
+            <div class="case-tape"></div>
+            <div class="case-meta"><span class="case-no">证据 01</span><span>12-09 23:41</span><span>GPT-6.2-sol</span></div>
+            <blockquote class="case-quote">我真是服了！！！这台 <mark>Mac</mark> 明明关了同步，<mark>Windows 那边</mark>又给我同步回来？？？？</blockquote>
+            <div class="case-tags">
+              <span class="sticker">脏话</span>
+              <span class="sticker">无语</span>
+              <span class="sticker">质疑</span>
+              <span class="sticker">标点</span>
+            </div>
+            <div class="case-flag-row">
+              <span class="flag-arrow">↳</span>
+              <span class="flag" tabindex="0" role="note" data-tip="更像是在向 AI 吐槽第三方（系统、账号、同步等），不是直接冲 AI。只读标记，仅作复查线索，不影响分数和破防判定。">
+                <span class="flag-i">i</span>
+                <span>第三方吐槽</span>
+                <span class="flag-sub">复查</span>
+              </span>
+            </div>
+            <p class="case-context">上一轮：AI 在帮她核对两台机器的账号同步，没有交付新代码。</p>
+            <button type="button" class="comic-btn">🔍 查看上下文</button>
+          </article>
+
+          <article class="case-card">
+            <div class="case-tape"></div>
+            <div class="case-meta"><span class="case-no">证据 02</span><span>11-27 02:13</span><span>Claude Opus 5.5</span></div>
+            <blockquote class="case-quote">我让你改的是导出按钮，<mark>不是把整个工具栏删了</mark>。你<mark>读一遍我上一句</mark>行吗？</blockquote>
+            <div class="case-tags"><span class="sticker">返工</span><span class="sticker">质疑</span></div>
+            <div class="case-flag-row" aria-hidden="true"></div>
+            <p class="case-context">上一轮：它把工具栏当成「重复入口」移除了。</p>
+            <button type="button" class="comic-btn">🔍 查看上下文</button>
+          </article>
+
+          <article class="case-card">
+            <div class="case-tape"></div>
+            <div class="case-meta"><span class="case-no">证据 03</span><span>10-18 16:02</span><span>Kimi K3.1 Pro</span></div>
+            <blockquote class="case-quote">行，<mark>你赢了</mark>。<mark>我自己写</mark>。</blockquote>
+            <div class="case-tags"><span class="sticker">无语</span><span class="sticker">重复</span></div>
+            <div class="case-flag-row" aria-hidden="true"></div>
+            <p class="case-context">连续第三次「抱歉，我理解错了」，然后给出同一版方案。</p>
+            <button type="button" class="comic-btn">🔍 查看上下文</button>
+          </article>
+        </div>
+
+        <div class="spec-grid">
+          <section class="spec-card">
+            <p class="spec-kicker">CLOSE-UP / 徽标特写</p>
+            <h3>虚线旁注，不是第四张贴纸</h3>
+            <p>分类标签是实心黄贴纸；复查标记用虚线青旁注，第一眼就能分开。</p>
+            <div class="spec-stage">
+              <span class="flag" tabindex="0" role="note" data-tip="更像是在向 AI 吐槽第三方（系统、账号、同步等），不是直接冲 AI。只读标记，仅作复查线索，不影响分数和破防判定。">
+                <span class="flag-i">i</span><span>第三方吐槽</span><span class="flag-sub">复查</span>
+              </span>
+              <span class="flag is-hover" aria-hidden="true">
+                <span class="flag-i">i</span><span>第三方吐槽</span><span class="flag-sub">复查</span>
+              </span>
+            </div>
+            <div class="spec-note"><b>默认 / hover：</b>只换底色和边框线型，不加动效。悬停或键盘聚焦显示说明。</div>
+          </section>
+
+          <section class="spec-card">
+            <p class="spec-kicker">PLACEMENT / 放置</p>
+            <h3>分类标签之后，单独一行</h3>
+            <p>不挤进分类贴纸，也不放进引文；读者先看证据，再看复查线索。</p>
+            <div class="modal-demo">
+              <div class="modal-demo-head">
+                <div><strong>案发现场回放</strong><small>12-09 23:41 · GPT-6.2-sol · Codex</small></div>
+                <span class="flag" tabindex="0" role="note" data-tip="更像是在向 AI 吐槽第三方（系统、账号、同步等），不是直接冲 AI。只读标记，仅作复查线索，不影响分数和破防判定。">
+                  <span class="flag-i">i</span><span>第三方吐槽</span>
+                </span>
+              </div>
+              <div class="modal-demo-body">弹窗标题旁也能看到同一枚标记；上下文照常回放。</div>
+            </div>
+            <div class="spec-note"><b>两处：</b>案发现场卡片 + 上下文弹窗标题。搜索 / 列表页暂不铺开。</div>
+          </section>
+
+          <section class="spec-card">
+            <p class="spec-kicker">COPY / 文案与边界</p>
+            <h3>只读，不改评分</h3>
+            <ul class="spec-bullets">
+              <li><b>第三方吐槽</b>：更像在吐槽系统、账号、同步等第三方。</li>
+              <li><b>复查</b>：给人工看的线索，不是自动排除。</li>
+              <li><b>不影响分数</b>：0.97 仍是 0.97，破防事件仍是破防事件。</li>
+              <li class="no"><b>不用红色 / 不用实心黄</b>：红色像「已排除」，实心黄会混进分类贴纸。</li>
+            </ul>
+            <div class="spec-note">tooltip：更像是在向 AI 吐槽第三方（系统、账号、同步等），不是直接冲 AI。只读标记，仅作复查线索，不影响分数和破防判定。</div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================
+       简洁版（明 / 暗共用一套结构）
+       ====================================================== -->
+  <section id="view-simple" class="view">
+    <div id="simpleTheme" class="canvas simple-canvas" data-theme="light">
+      <div class="canvas-inner">
+        <div class="sec-head">
+          <div>
+            <p class="sec-kicker">CASE FILE</p>
+            <h2>案发现场</h2>
+            <p class="sec-sub">三条原始证据，连同上一轮 AI 干了什么。样稿对话为虚构。</p>
+          </div>
+          <span class="simple-badge">READ-ONLY REVIEW</span>
+        </div>
+
+        <div class="cases-grid">
+          <article class="simple-card">
+            <div>
+              <div class="simple-meta"><span class="simple-no">证据 01</span><span>12-09 23:41</span></div>
+              <div class="simple-model">GPT-6.2-sol</div>
+              <blockquote class="simple-quote">我真是服了！！！这台 <mark>Mac</mark> 明明关了同步，<mark>Windows 那边</mark>又给我同步回来？？？？</blockquote>
+            </div>
+            <div>
+              <div class="simple-tags">
+                <span class="simple-tag">脏话</span>
+                <span class="simple-tag">无语</span>
+                <span class="simple-tag">质疑</span>
+                <span class="simple-tag">标点</span>
+              </div>
+              <div class="simple-flag-row">
+                <span class="s-flag" tabindex="0" role="note" data-tip="更像是在向 AI 吐槽第三方（系统、账号、同步等），不是直接冲 AI。只读标记，仅作复查线索，不影响分数和破防判定。">
+                  <span class="s-flag-i">i</span>
+                  <span>第三方吐槽</span>
+                  <span class="s-flag-sub">复查</span>
+                </span>
+              </div>
+              <p class="simple-context">上一轮：AI 在帮她核对两台机器的账号同步，没有交付新代码。</p>
+              <button type="button" class="simple-link">查看上下文 <span>→</span></button>
+            </div>
+          </article>
+
+          <article class="simple-card">
+            <div>
+              <div class="simple-meta"><span class="simple-no">证据 02</span><span>11-27 02:13</span></div>
+              <div class="simple-model">Claude Opus 5.5</div>
+              <blockquote class="simple-quote">我让你改的是导出按钮，<mark>不是把整个工具栏删了</mark>。你<mark>读一遍我上一句</mark>行吗？</blockquote>
+            </div>
+            <div>
+              <div class="simple-tags"><span class="simple-tag">返工</span><span class="simple-tag">质疑</span></div>
+              <p class="simple-context">上一轮：它把工具栏当成「重复入口」移除了。</p>
+              <button type="button" class="simple-link">查看上下文 <span>→</span></button>
+            </div>
+          </article>
+
+          <article class="simple-card">
+            <div>
+              <div class="simple-meta"><span class="simple-no">证据 03</span><span>10-18 16:02</span></div>
+              <div class="simple-model">Kimi K3.1 Pro</div>
+              <blockquote class="simple-quote">行，<mark>你赢了</mark>。<mark>我自己写</mark>。</blockquote>
+            </div>
+            <div>
+              <div class="simple-tags"><span class="simple-tag">无语</span><span class="simple-tag">重复</span></div>
+              <p class="simple-context">连续第三次「抱歉，我理解错了」，然后给出同一版方案。</p>
+              <button type="button" class="simple-link">查看上下文 <span>→</span></button>
+            </div>
+          </article>
+        </div>
+
+        <div class="spec-grid">
+          <section class="spec-card">
+            <p class="spec-kicker">CLOSE-UP / 徽标特写</p>
+            <h3>teal 虚线，低一档的旁注</h3>
+            <p>和灰色分类 pill 同排但不抢位；信息色表示「复查」，不是警报。</p>
+            <div class="spec-stage">
+              <span class="s-flag" tabindex="0" role="note" data-tip="更像是在向 AI 吐槽第三方（系统、账号、同步等），不是直接冲 AI。只读标记，仅作复查线索，不影响分数和破防判定。">
+                <span class="s-flag-i">i</span><span>第三方吐槽</span><span class="s-flag-sub">复查</span>
+              </span>
+              <span class="s-flag is-hover" aria-hidden="true">
+                <span class="s-flag-i">i</span><span>第三方吐槽</span><span class="s-flag-sub">复查</span>
+              </span>
+            </div>
+            <div class="spec-note"><b>默认 / hover：</b>只换边框线型，背景保持信息色。悬停或键盘聚焦显示说明。</div>
+          </section>
+
+          <section class="spec-card">
+            <p class="spec-kicker">PLACEMENT / 放置</p>
+            <h3>分类标签之后，单独一行</h3>
+            <p>卡片和弹窗标题用同一枚；不改变现有案发卡片的层级。</p>
+            <div class="simple-modal-demo">
+              <div class="simple-modal-demo-head">
+                <div><strong>证据上下文</strong><small>12-09 23:41 · GPT-6.2-sol · Codex</small></div>
+                <span class="s-flag" tabindex="0" role="note" data-tip="更像是在向 AI 吐槽第三方（系统、账号、同步等），不是直接冲 AI。只读标记，仅作复查线索，不影响分数和破防判定。">
+                  <span class="s-flag-i">i</span><span>第三方吐槽</span>
+                </span>
+              </div>
+              <div class="simple-modal-demo-body">弹窗标题旁也能看到同一枚标记；上下文照常回放。</div>
+            </div>
+            <div class="spec-note"><b>两处：</b>案发现场卡片 + 上下文弹窗标题。搜索 / 列表页暂不铺开。</div>
+          </section>
+
+          <section class="spec-card">
+            <p class="spec-kicker">COPY / 文案与边界</p>
+            <h3>只读，不改评分</h3>
+            <ul class="spec-bullets">
+              <li><b>第三方吐槽</b>：更像在吐槽系统、账号、同步等第三方。</li>
+              <li><b>复查</b>：给人工看的线索，不是自动排除。</li>
+              <li><b>不影响分数</b>：0.97 仍是 0.97，破防事件仍是破防事件。</li>
+              <li class="no"><b>不用红色 / 不用实心黄</b>：红色像「已排除」，实心黄会混进分类标签。</li>
+            </ul>
+            <div class="spec-note">tooltip：更像是在向 AI 吐槽第三方（系统、账号、同步等），不是直接冲 AI。只读标记，仅作复查线索，不影响分数和破防判定。</div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="tip" class="mock-tooltip" role="tooltip" aria-hidden="true"></div>
+
+<script>
+  (() => {
+    const tabs = Array.from(document.querySelectorAll(".mock-tab"));
+    const views = {
+      fun: document.getElementById("view-fun"),
+      simple: document.getElementById("view-simple"),
+    };
+    const simpleTheme = document.getElementById("simpleTheme");
+    const tip = document.getElementById("tip");
+    let activeView = "fun";
+
+    function hideTip() {
+      tip.classList.remove("show");
+      tip.setAttribute("aria-hidden", "true");
+    }
+
+    function setView(target, theme) {
+      activeView = target;
+      document.body.dataset.view = target;
+      views.fun.classList.toggle("active", target === "fun");
+      views.simple.classList.toggle("active", target === "simple");
+      if (target === "simple") {
+        simpleTheme.dataset.theme = theme || "light";
+      }
+      tabs.forEach((tab) => {
+        const sameTarget = tab.dataset.target === target;
+        const sameTheme = target === "fun" || (tab.dataset.theme || "light") === (theme || "light");
+        tab.setAttribute("aria-pressed", String(sameTarget && sameTheme));
+      });
+      hideTip();
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => setView(tab.dataset.target, tab.dataset.theme));
+    });
+
+    function showTip(el) {
+      const text = el.getAttribute("data-tip");
+      if (!text) return;
+      tip.textContent = text;
+      tip.classList.add("show");
+      tip.setAttribute("aria-hidden", "false");
+      const rect = el.getBoundingClientRect();
+      const box = tip.getBoundingClientRect();
+      let left = rect.left + rect.width / 2 - box.width / 2;
+      left = Math.max(12, Math.min(left, window.innerWidth - box.width - 12));
+      let top = rect.top - box.height - 10;
+      if (top < 12) top = rect.bottom + 10;
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+    }
+
+    function bindTips(root) {
+      root.querySelectorAll("[data-tip]").forEach((el) => {
+        el.addEventListener("mouseenter", () => showTip(el));
+        el.addEventListener("mouseleave", hideTip);
+        el.addEventListener("focus", () => showTip(el));
+        el.addEventListener("blur", hideTip);
+      });
+    }
+    bindTips(document);
+
+    window.addEventListener("scroll", hideTip, { passive: true });
+    window.addEventListener("resize", hideTip);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") hideTip();
+    });
+
+    // 默认展示整活版；深色 / 浅色由标签切换。
+    setView("fun", "");
+  })();
+</script>
+</body>
+</html>

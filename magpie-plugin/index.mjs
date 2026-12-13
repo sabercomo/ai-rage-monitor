@@ -3,7 +3,7 @@
 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { api, snapshotFrom, writeSnapshot } from "./daemon.mjs";
+import { api, writeSnapshot } from "./daemon.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pageFile = join(here, "page", "data.js");
@@ -13,10 +13,16 @@ let timer = null;
 async function publish() {
   try {
     const [summary, status] = await Promise.all([
-      api("/api/summary", { query: { compact: "1", period: "7d", top_cases: 5 } }),
+      api("/api/summary", { query: { period: "90d", top_cases: 3, redact: "1" } }),
       api("/api/status"),
     ]);
-    writeSnapshot(pageFile, snapshotFrom(summary, status));
+    for (const item of summary.top_cases || []) delete item.text;
+    writeSnapshot(pageFile, {
+      generated: new Date().toISOString(),
+      ok: true,
+      data: summary,
+      status: { last_scan: status.last_scan },
+    });
   } catch (error) {
     writeSnapshot(pageFile, {
       generated: new Date().toISOString(),

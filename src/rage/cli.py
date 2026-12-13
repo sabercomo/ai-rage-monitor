@@ -250,6 +250,15 @@ def _cmd_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def _format_flags(flags: list[str]) -> str:
+    labels = {
+        "creative_writing": "创意写作",
+        "quoted_profanity": "引用词表",
+        "venting": "第三方吐槽",
+    }
+    return " / ".join(labels.get(flag, flag) for flag in flags)
+
+
 def _cmd_case(args: argparse.Namespace) -> int:
     db_path = Path(args.db).expanduser() if args.db else store.default_db_path()
     conn = _open_for_read(db_path)
@@ -277,6 +286,8 @@ def _cmd_case(args: argparse.Namespace) -> int:
         f"{_local_ts(case.get('ts'))} · {case['source_label']} · "
         f"{case.get('model') or '未记录'} · {score_text} · {tags}"
     )
+    if case.get("flags"):
+        print(f"标记：{_format_flags(case['flags'])}")
     print(f"id: {case['id']}\n")
     for item in case["context"]:
         who = "你" if item["role"] == "user" else "AI"
@@ -308,7 +319,7 @@ def _cmd_explain(args: argparse.Namespace) -> int:
         f"{'破防事件' if data.get('is_event') else '非破防事件'}"
     )
     if data.get("flags"):
-        print(f"标记：{', '.join(data['flags'])}")
+        print(f"标记：{_format_flags(data['flags'])}")
     print(f"词库 {data.get('lexicon_version') or '-'} · 评分 {data.get('score_version') or '-'}")
     print("\n命中：")
     for category in data["categories"]:
@@ -446,7 +457,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         print(f"已在运行 · http://127.0.0.1:{port}/?token={token}")
         print(f"紧凑面板 · http://127.0.0.1:{port}/compact?token={token}")
         return 0
-    server.serve(db_path, port=args.port, open_browser=args.open)
+    server.serve(db_path, host=args.host, port=args.port, open_browser=args.open)
     return 0
 
 
@@ -550,8 +561,13 @@ def build_parser() -> argparse.ArgumentParser:
     lexicon_remove.add_argument("--json", action="store_true")
     lexicon_remove.set_defaults(func=_cmd_lexicon)
 
-    serve = sub.add_parser("serve", help="启动本地面板服务（127.0.0.1）")
+    serve = sub.add_parser("serve", help="启动本地面板服务（默认 127.0.0.1）")
     serve.add_argument("--db", type=Path, help="SQLite 路径")
+    serve.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="绑定地址，默认 127.0.0.1；Docker 容器内用 0.0.0.0，并配合 RAGE_TOKEN",
+    )
     serve.add_argument("--port", type=int, default=0, help="端口，0 表示随机")
     serve.add_argument("--open", action="store_true", help="在浏览器打开完整报告")
     serve.add_argument("--replace", action="store_true", help="忽略已有运行实例，强制启动")

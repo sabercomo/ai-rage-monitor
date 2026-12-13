@@ -29,6 +29,15 @@ final class RageWebController: NSObject, WKNavigationDelegate {
     }
 
     func load(_ url: URL) {
+        // The daemon can pick a different port on launch, so localStorage alone
+        // cannot carry the preferred appearance across app restarts.
+        let scripts = webView.configuration.userContentController
+        scripts.removeAllUserScripts()
+        if let tone = UserDefaults.standard.string(forKey: "rageAppearance"),
+           ["light", "dark", "auto"].contains(tone) {
+            scripts.addUserScript(WKUserScript(source: "window.rageAppearance = '\(tone)'",
+                                              injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         webView.load(URLRequest(url: url))
     }
 
@@ -41,6 +50,22 @@ final class RageWebController: NSObject, WKNavigationDelegate {
             let payload = body as? [String: Any],
             let action = payload["action"] as? String
         else { return }
+        if action == "appearance", let tone = payload["value"] as? String,
+           ["light", "dark", "auto"].contains(tone) {
+            UserDefaults.standard.set(tone, forKey: "rageAppearance")
+            return
+        }
+        if action == "style", let style = payload["value"] as? String,
+           ["fun", "simple"].contains(style) {
+            UserDefaults.standard.set(style, forKey: "rageStyle")
+            return
+        }
+        if action == "drag", let panel = webView.window as? RagePanel,
+           let dx = payload["dx"] as? Double, let dy = payload["dy"] as? Double {
+            let origin = panel.frame.origin
+            panel.setFrameOrigin(NSPoint(x: origin.x + dx, y: origin.y - dy))
+            return
+        }
         if action == "openReport", let raw = payload["url"] as? String, let url = URL(string: raw) {
             onReport?(url)
             return
@@ -53,8 +78,9 @@ final class RageWebController: NSObject, WKNavigationDelegate {
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
-        if let url = navigationAction.request.url, url.path.hasPrefix("/report") {
-            onReport?(url)
+        // Only compact panels forward report links. The report window must load its own URL.
+        if let onReport, let url = navigationAction.request.url, url.path.hasPrefix("/report") {
+            onReport(url)
             decisionHandler(.cancel)
             return
         }

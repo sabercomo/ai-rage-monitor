@@ -84,12 +84,6 @@
     0%, 100% { opacity: 1; }
     50% { opacity: 0.45; }
   }
-  @keyframes particleFly {
-    0% { transform: translate(0, 0) scale(0.6) rotate(0deg); opacity: 1; }
-    100% { transform: translate(var(--tx), var(--ty)) scale(1.25) rotate(var(--rot)); opacity: 0; }
-  }
-
-  body.shaking { animation: screenShake 0.36s cubic-bezier(.36,.07,.19,.97); }
   .tremble { animation: angryTremble 0.32s infinite; }
   .blink-dot { animation: blinkHazard 1s infinite; }
 
@@ -147,23 +141,6 @@
   /* =========================================================
      2. Sticky Comic Navigation Bar
      ========================================================= */
-  .topbar {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    background: var(--yellow);
-    border-bottom: var(--border);
-    padding: 10px 16px;
-  }
-  .topbar-inner {
-    max-width: 1240px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
   .brand-mini {
     display: inline-flex;
     align-items: center;
@@ -204,11 +181,6 @@
     background: var(--red);
     color: #fff;
     box-shadow: 2px 2px 0 var(--ink);
-  }
-  .topbar-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
   }
   .comic-btn {
     display: inline-flex;
@@ -961,6 +933,86 @@
   body.redacted .censor-tape { display: flex; }
 
   .case-tags { display: flex; gap: 6px; margin-top: auto; flex-wrap: wrap; }
+  .case-flag-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    min-height: 24px;
+  }
+  .flag-arrow {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink-3);
+  }
+  .flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--ink);
+    background: #E9FBFF;
+    border: 2px dashed var(--ink);
+    border-radius: 7px;
+    transform: rotate(-1deg);
+    cursor: help;
+    user-select: none;
+    white-space: nowrap;
+    transition: background-color 0.12s ease, border-style 0.12s ease;
+  }
+  .flag:hover,
+  .flag:focus-visible {
+    background: #D4F7FF;
+    border-style: solid;
+    outline: none;
+  }
+  .flag-i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: 13px;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+    background: var(--cyan);
+    font-family: var(--sans);
+    font-size: 8px;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .flag-sub {
+    padding-left: 6px;
+    border-left: 1.5px solid rgba(20, 20, 20, 0.25);
+    font-family: var(--sans);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--ink-3);
+  }
+  .rage-tip {
+    position: fixed;
+    z-index: 1000;
+    max-width: 286px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #141414;
+    color: #FFFFFF;
+    border: 2px solid #FFD400;
+    box-shadow: 4px 4px 0 #E61C24;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.6;
+    opacity: 0;
+    transform: translateY(4px);
+    pointer-events: none;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+  }
+  .rage-tip.show { opacity: 1; transform: translateY(0); }
   .case-context {
     margin: 12px 0 14px;
     padding-top: 10px;
@@ -1122,7 +1174,7 @@
     font-weight: 900;
     font-size: 18px;
     text-shadow: 2px 2px 0 #fff, -1px -1px 0 #fff;
-    animation: particleFly 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: rm-fly 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
   .modal-backdrop {
@@ -1157,6 +1209,8 @@
     align-items: center;
   }
   .modal-head h3 { margin: 0; font-size: 16px; font-weight: 900; }
+  .modal-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .modal-title-row .flag { transform: rotate(-1deg); }
   .modal-sub { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--ink-2); margin-top: 2px; }
   .modal-body {
     padding: 18px;
@@ -1180,88 +1234,6 @@
   .chat-rage { background: var(--card-red); border-color: var(--red); }
   .chat-role { font-size: 11px; font-weight: 900; margin-bottom: 4px; color: var(--ink-3); }
 
-  /* Display Settings: style options */
-  .settings-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-  .style-option {
-    text-align: left;
-    background: var(--card);
-    border: var(--border-thin);
-    border-radius: 12px;
-    padding: 14px;
-    box-shadow: 3px 3px 0 var(--ink);
-    transition: transform 0.1s, box-shadow 0.1s, background 0.12s;
-  }
-  .style-option:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0 var(--ink);
-  }
-  .style-option.is-active {
-    background: var(--card-yellow);
-    border-color: var(--red);
-    box-shadow: 4px 4px 0 var(--red);
-  }
-  .style-option b { display: block; font-size: 15px; font-weight: 900; }
-  .style-option small {
-    display: block;
-    margin-top: 5px;
-    font-size: 12px;
-    line-height: 1.55;
-    font-weight: 600;
-    color: var(--ink-2);
-  }
-  .style-option .style-badge {
-    display: inline-block;
-    margin-top: 8px;
-    padding: 1px 7px;
-    border: 2px solid var(--ink);
-    border-radius: 999px;
-    background: var(--yellow);
-    font-size: 10px;
-    font-weight: 900;
-  }
-  .style-option.is-active .style-badge { background: var(--red); color: #fff; }
-  .settings-modal .modal-box { max-width: 780px; }
-  .settings-section { margin-top: 20px; }
-  .settings-section:first-child { margin-top: 0; }
-  .settings-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .settings-label { font-size: 14px; font-weight: 900; }
-  .settings-source {
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 700;
-    border: 2px solid var(--ink);
-    border-radius: 999px;
-    padding: 1px 8px;
-    background: var(--card-yellow);
-  }
-  .settings-note { margin: 6px 0 0; font-size: 12px; line-height: 1.6; font-weight: 600; color: var(--ink-2); }
-  .lexicon-editor {
-    width: 100%;
-    min-height: 260px;
-    margin-top: 10px;
-    padding: 12px;
-    border: 3px solid var(--ink);
-    border-radius: 12px;
-    background: #fff;
-    color: var(--ink);
-    font-family: var(--mono);
-    font-size: 12px;
-    line-height: 1.5;
-    resize: vertical;
-    box-shadow: var(--shadow-sm);
-  }
-  .settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
-  .settings-status { font-size: 12px; font-weight: 700; color: var(--ink-2); }
-  .settings-status.is-error { color: var(--red); }
-  .settings-status.is-ok { color: #0B7A3E; }
-  @media (max-width: 640px) {
-    .settings-grid { grid-template-columns: 1fr; }
-  }
-
   /* =========================================================
      Responsive
      ========================================================= */
@@ -1278,22 +1250,226 @@
     .meta-grid { grid-template-columns: 1fr; }
     .comp-row { grid-template-columns: 112px minmax(0, 1fr) 44px; gap: 8px; }
     .stamp-box { transform: rotate(0deg); }
-    .topbar { position: static; padding: 8px 12px; }
-    .topbar-inner { gap: 8px; }
     .nav-pills {
       width: 100%;
       -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
       mask-image: linear-gradient(90deg, #000 88%, transparent);
     }
-    .topbar-actions {
-      width: 100%;
-      overflow-x: auto;
-      flex-wrap: nowrap;
-      padding-bottom: 2px;
-      scrollbar-width: none;
-    }
-    .topbar-actions::-webkit-scrollbar { display: none; }
     .comic-btn { white-space: nowrap; }
+  }
+
+</style>
+<script src="/static/report-common.js"></script>
+<style>
+  /* Claude 护短 · comic skin only */
+  .egg-duo { display: flex; gap: 10px; margin-top: 20px; }
+  .egg-duo button,.g-actions button {
+    font-weight: 900;
+    font-size: 14px;
+    height: 42px;
+    border: 2.5px solid #141414;
+    color: #141414;
+    box-shadow: 3px 3px 0 #141414;
+    background: #fff;
+    padding: 0 13px;
+    border-radius: 10px;
+    transition: transform .12s ease,box-shadow .12s ease;
+    line-height: 1.25;
+  }
+  .egg-duo .chant,.g-actions .chant { background: var(--red); color: white; }
+  .egg-duo button:hover,.g-actions button:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 #141414; }
+  .egg-duo button:active,.g-actions button:active,[data-mode=fun] .u-btn:active { transform: translate(2px,2px); box-shadow: 1px 1px #141414; }
+  #scold:hover,#again:hover { background: var(--yellow); }
+  #chorus:hover,.g-actions .chant:hover { background: #d40a15; }
+  .danmaku-track { padding-right: 36px; animation-duration: 36s; }
+  #guard { width: 528px; overflow-x: hidden; box-shadow: 8px 8px 0 #141414; }
+  .g-head { background: var(--yellow); gap: 14px; padding: 12px 18px; border-bottom: 3px solid #141414; }
+  .g-head .quit { border-radius: 7px; }
+  .g-siren {
+    background: #141414;
+    color: var(--yellow);
+    border-radius: 6px;
+    font-size: 15px;
+    line-height: 1.35;
+    font-weight: 900;
+    padding: 5px 10px;
+    transform: rotate(-1.5deg);
+    letter-spacing: .015em;
+  }
+  .divide { display: inline-block; vertical-align: baseline; font-style: normal; filter: brightness(0) invert(1); }
+  .g-siren b,.danmaku-pill b { font-family: "Arial Black",sans-serif; font-weight: 1000; }
+  @media(max-width:380px) {
+    .g-head { gap: 7px; padding-inline: 10px; }
+    .g-siren { font-size: 12px; gap: 4px; padding-inline: 6px; }
+    .g-siren svg { width: 14px; }
+    .g-head #seq { font-size: 11px; letter-spacing: -.05em; }
+  }
+  #seq { font: 800 13px/1.2 var(--mono); margin-left: auto; font-variant-numeric: tabular-nums; }
+  .g-body { padding: 21px 24px 26px; background: radial-gradient(#14141423 1px, transparent 1.25px) 0 0 / 9px 9px,var(--bg); }
+  .g-story { display: flex; align-items: center; gap: 14px; margin: 0 -6px 19px; }
+  .guard-art { flex: none; width: 157px; transform: rotate(-3deg); }
+  .g-script { padding-right: 4px; flex: 1; }
+  .g-script h2 {
+    letter-spacing: -.045em;
+    line-height: 1.18;
+    font-size: clamp(30px,5vw,41px);
+    font-weight: 1000;
+    margin: 0 0 11px;
+    color: #141414;
+    text-shadow: 3px 3px 0 var(--yellow);
+    transform: rotate(-2deg);
+  }
+  .g-script h2 span { color: var(--red); }
+  .g-script p {
+    text-wrap: pretty;
+    margin: 0;
+    position: relative;
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.6;
+    font-weight: 750;
+    min-height: 3.2em;
+    background: var(--bg);
+    box-shadow: 0 0 10px 4px var(--bg);
+  }
+  .g-actions { display: flex; align-items: center; gap: 12px; }
+  .g-actions button { height: 48px; font-size: 14px; padding: 0 15px; }
+  .g-actions .chant { flex: 1; gap: 7px; font-size: 15px; padding-inline: 9px; }
+  .g-actions small { font-size: .9em; }
+  #guard[open] .guard-art { animation: stop-in 320ms cubic-bezier(.16,.95,.39,1.3); }
+  @keyframes stop-in {
+    from { opacity: 0; transform: scale(.75) rotate(-18deg); }
+  }
+  #stage {
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    z-index: 105;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    color: #141414;
+    font-family: "PingFang SC",system-ui,sans-serif;
+  }
+  #stage .yell {
+    background: var(--yellow);
+    border: 4px solid #141414;
+    border-radius: 14px;
+    box-shadow: 7px 7px 0 #141414;
+    width: max-content;
+    max-width: 94vw;
+    padding: 12px 24px 18px;
+    text-align: center;
+    transform: rotate(-5deg);
+    animation: shout 2.25s ease-out both;
+  }
+  #stage .yell small {
+    display: inline-block;
+    font-size: clamp(13px,2vw,19px);
+    line-height: 1.4;
+    font-weight: 950;
+    background: #141414;
+    color: #fff;
+    padding: 3px 12px;
+    border-radius: 5px;
+    letter-spacing: .06em;
+    margin-bottom: 9px;
+  }
+  #stage .yell strong {
+    display: block;
+    color: var(--red);
+    font-family: "Arial Black",Arial,system-ui,sans-serif;
+    font-size: clamp(29px,7vw,76px);
+    font-weight: 1000;
+    letter-spacing: -.055em;
+    -webkit-text-stroke: 1.8px #141414;
+    line-height: 1.14;
+    text-shadow: 3px 3px 0 #141414;
+  }
+  #stage .line {
+    position: absolute;
+    left: 100%;
+    width: max-content;
+    font-weight: 950;
+    line-height: 1.2;
+    font-size: clamp(20px,3vw,36px);
+    white-space: nowrap;
+    color: white;
+    text-shadow: 2px 3px 0 #141414,-1px -1px 0 #141414,1px -1px 0 #141414,-1px 1px 0 #141414;
+    animation: passby 2.7s linear both;
+  }
+  #stage .line:nth-child(odd) { color: var(--yellow); }
+  @keyframes passby {
+    to { transform: translateX(calc(-100vw - 100%)); }
+  }
+  @keyframes shout {
+    0% { opacity: 0; transform: scale(.4) rotate(3deg); }
+    9% { opacity: 1; transform: scale(1.075) rotate(-6deg); }
+    15%,82% { opacity: 1; transform: scale(1) rotate(-5deg); }
+    100% { opacity: 0; transform: translateY(-20px) rotate(-5deg) scale(.94); }
+  }
+  #stage.quiet .yell { animation: none; transform: none; }
+  #stage .bits { position: absolute; top: 50%; left: 50%; z-index: -1; }
+  .rm-sparks { position: fixed; inset: 0; z-index: 95; pointer-events: none; overflow: hidden; }
+  .rm-sparks .rage-particle {
+    animation-timing-function: cubic-bezier(.18,.7,.4,1);
+    position: absolute;
+    white-space: nowrap;
+    transform-origin: center;
+    line-height: 1.1;
+  }
+  @keyframes rm-fly {
+    0% { transform: translate(-50%,-50%) scale(.52); opacity: 0; }
+    8% { opacity: 1; }
+    44% { transform: translate(var(--tx),var(--ty)) scale(1.01) rotate(var(--rot)); opacity: 1; }
+    62% { transform: translate(var(--tx),var(--ty)) scale(1.01) rotate(var(--rot)); opacity: 1; }
+    100% { transform: translate(var(--tx),calc(var(--ty) + 11px)) scale(.94) rotate(var(--rot)); opacity: 0; }
+  }
+  #stage .rm-sparks { z-index: -1; }
+  #stage .rm-sparks .rage-particle { font-size: 32px; animation-duration: 1.7s; color: #ffca06; text-shadow: 2px 2px 0 #141414,-1px -1px 0 #141414; }
+  .rm-sparks .word-spark {
+    font-size: 15px;
+    letter-spacing: -.02em;
+    background: var(--yellow);
+    border: 2px solid #141414;
+    color: #141414;
+    box-shadow: 2px 2px #141414;
+    text-shadow: none;
+    padding: 5px 9px;
+    border-radius: 7px;
+    animation-duration: 1.2s;
+  }
+  .rm-sparks .word-spark:nth-child(3n+1) { color: white; background: var(--red); }
+  body.shaking .wrap { animation: screenShake .33s cubic-bezier(.36,.07,.19,.97); }
+  body.calm-mode #guard[open] .guard-art,body.calm-mode .rm-dialog[open] { animation: none; }
+  @media(max-width:580px) {
+    .g-story { flex-direction: column; gap: 5px; text-align: center; margin: 0 0 18px; }
+    .guard-art { width: 132px; }
+    .g-body { padding: 10px 15px 20px; }
+    .g-head { padding: 10px 13px; }
+    .g-script { padding: 0 6px; }
+    .g-script h2 { font-size: clamp(29px,8vw,40px); margin-bottom: 14px; }
+    .g-script p { font-size: 14px; min-height: 3.2em; text-align: center; text-wrap: balance; }
+    .g-actions { flex-direction: column-reverse; gap: 12px; }
+    .g-actions button { width: 100%; min-height: 42px; }
+    .g-actions .chant { font-size: 14px; min-height: 48px; gap: 5px; padding: 0 4px; }
+    .egg-duo { margin-top: 16px; gap: 8px; }
+    .egg-duo button { font-size: 13px; padding: 0 9px; }
+    .hero-center { justify-content: center; gap: 22px; }
+    .hero-center>div:first-child { display: flex; flex-direction: column; align-items: center; }
+    .egg-duo button { height: 40px; }
+    #stage .yell { padding-inline: 16px; }
+    #stage .yell strong { -webkit-text-stroke: 1px #141414; text-shadow: 2px 2px #141414; }
+  }
+  @media(max-width:360px) {
+    .g-actions .chant,.egg-duo button { font-size: 12px; }
+    .egg-duo button { padding: 0 7px; }
+    .g-actions .chant svg { display: none; }
+    .g-siren { font-size: 13px; }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    .rm-dialog[open],#guard[open] .guard-art,#stage * { animation: none!important; }
+    * { scroll-behavior: auto!important; }
   }
 </style>
 </head>
@@ -1302,19 +1478,12 @@
 <!-- Shared Tooltip -->
 <div id="tooltip" class="comic-tooltip" role="tooltip"></div>
 
-<!-- 1. Floating Rage Danmaku Banner -->
-<div id="danmakuBar" class="danmaku-bar" aria-label="破防弹幕墙">
-  <div id="danmakuTrack" class="danmaku-track"></div>
-</div>
-
-<!-- 2. Sticky Comic Nav Bar -->
-<header class="topbar">
-  <div class="topbar-inner">
+<header class="rm-top">
+  <div class="rm-bar">
     <div class="brand-mini">
       <span>💢</span>
       <span>AI Rage Monitor</span>
     </div>
-
     <nav class="nav-pills" aria-label="报告目录">
       <a href="#overview" class="active">红温总览</a>
       <a href="#trend">十二周温度</a>
@@ -1324,15 +1493,26 @@
       <a href="#heatmap">破防时刻</a>
       <a href="#method">算法与边界</a>
     </nav>
-
-    <div class="topbar-actions">
+    <div class="rm-act">
       <button id="danmakuToggle" type="button" class="comic-btn" aria-pressed="true" title="开关顶部吐槽弹幕">💬 弹幕</button>
       <button id="calmToggle" type="button" class="comic-btn" aria-pressed="false" title="关闭晃动与动画">🧘 冷静降噪</button>
+      <button type="button" class="theme-icon" aria-label="切换至深色"><svg class="ray" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 1.5v2.3m0 16.4v2.3M1.5 12h2.3m16.4 0h2.3M4.6 4.6l1.6 1.6m11.6 11.6 1.6 1.6M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="crescent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M20.8 14.6A9.15 9.15 0 0 1 9.4 3.2 9 9 0 1 0 20.8 14.6Z"/></svg></button>
       <button id="redactToggle" type="button" class="comic-btn btn-red" aria-pressed="false" title="模糊敏感引文以便截图分享">🫣 分享打码</button>
-      <button id="settingsToggle" type="button" class="comic-btn" aria-haspopup="dialog" title="界面风格与自定义词库">🎛️ 设置</button>
+    </div>
+    <div class="rm-tools">
+      <div class="skins" role="group" aria-label="切换皮肤" title="切换皮肤">
+        <button type="button" data-skin="fun" aria-pressed="true" title="切换到整活版"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 2 4l7 2 4-5 2 6 7-1-3.5 6 4 5-7 .2L13 23l-5-5-6 1.5 3.2-5.4z"/><path d="M12 9v3.5m0 3h.05"/></svg>整活</button>
+        <button type="button" data-skin="simple" aria-pressed="false" title="切换到简洁版"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.5 8h9m-9 4h9m-9 4h5"/></svg>简洁</button>
+      </div>
+      <button id="settingsToggle" aria-haspopup="dialog" type="button"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m10 2-.55 2.36-2 .9-2.17-1.22-2.82 4.8 1.95 1.61v2.97L2.5 15l2.78 4.86 2.28-1.14 1.94.85L10 22h4l.6-2.48 2-.85 2.08 1.16 2.82-4.8-1.9-1.63v-2.92l1.9-1.57-2.81-4.85-2.18 1.17-1.94-.85L14 2z"/><circle cx="12" cy="12" r="3.3"/></svg>设置</button>
     </div>
   </div>
 </header>
+
+<!-- Floating Rage Danmaku Banner -->
+<div id="danmakuBar" class="danmaku-bar" aria-label="破防弹幕墙">
+  <div id="danmakuTrack" class="danmaku-track"></div>
+</div>
 
 <main class="wrap">
 
@@ -1392,6 +1572,10 @@
               <span class="score-den">/ 100</span>
             </div>
             <p id="heroDeltaLine" style="margin:10px 0 0;font-size:14px;font-weight:800;color:var(--ink-2);">正在读取本地数据…</p>
+            <div class="egg-duo">
+             <button id="scold" type="button" aria-haspopup="dialog"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16H2l1-5-2-4 4-1 1-4 5 2 4-2 2 3h5l-1.5 5L22 14l-4 1-2 3-5-1-5 5z"/><path d="M8.2 9h.1m3.4 0h.1m3.4 0h.1" stroke-width="2.8"/></svg>骂模型</button>
+             <button class="chant" id="chorus" data-sing type="button" title="跟我一起说 Fxxk Dario（达里奥）！"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(38 12 12)"><circle cx="12" cy="7" r="5.5"/><path d="M8.5 11.5 10.3 22h3.4l1.8-10.5M7 7h10M11 15h2"/></g></svg>合唱 Fxxk Dario</button>
+            </div>
           </div>
 
           <!-- Interactive Hand-Crafted SVG 暴怒红温黄豆 -->
@@ -1703,12 +1887,12 @@
 
       <div class="heat-legend">
         <span>少</span>
-        <i style="background:#FFF8E7"></i>
-        <i style="background:#FFE4B5"></i>
-        <i style="background:#FFB84D"></i>
-        <i style="background:#FF7A2F"></i>
-        <i style="background:#E61C24"></i>
-        <i style="background:#8B0000"></i>
+        <i style="background:var(--heat-0, #FFF8E7)"></i>
+        <i style="background:var(--heat-1, #FFE4B5)"></i>
+        <i style="background:var(--heat-2, #FFB84D)"></i>
+        <i style="background:var(--heat-3, #FF7A2F)"></i>
+        <i style="background:var(--heat-4, #E61C24)"></i>
+        <i style="background:var(--heat-5, #8B0000)"></i>
         <span>多（核爆）</span>
       </div>
 
@@ -1774,7 +1958,12 @@
   <div class="modal-box">
     <div class="modal-head">
       <div>
-        <h3 id="modalTitle">案发现场回放</h3>
+        <div class="modal-title-row">
+          <h3 id="modalTitle">案发现场回放</h3>
+          <span id="modalFlag" class="flag" role="note" data-tip="更像是在向 AI 吐槽第三方（系统、账号、同步等），不是直接冲 AI。只读标记，仅作复查线索，不影响分数和破防判定。" hidden>
+            <span class="flag-i">i</span><span>第三方吐槽</span><span class="flag-sub">复查</span>
+          </span>
+        </div>
         <div id="modalSub" class="modal-sub"></div>
       </div>
       <button id="closeModal" type="button" class="comic-btn" aria-label="关闭弹窗">✕ 关闭</button>
@@ -1784,54 +1973,57 @@
 </div>
 
 
-<!-- Display & Custom Lexicon Settings Modal -->
-<div id="settingsModal" class="modal-backdrop settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true">
-  <div class="modal-box">
-    <div class="modal-head">
-      <div>
-        <h3 id="settingsTitle">🎛️ 设置</h3>
-        <div class="modal-sub">界面风格 · 自定义词库</div>
-      </div>
-      <button id="closeSettings" type="button" class="comic-btn" aria-label="关闭设置">✕ 关闭</button>
-    </div>
-    <div class="modal-body">
-      <section class="settings-section">
-        <div class="settings-section-head">
-          <div class="settings-label">界面风格</div>
-        </div>
-        <div class="settings-grid">
-          <button type="button" class="style-option" data-style="simple">
-            <b>📄 简洁版</b>
-            <small>白纸卡片、数据优先，保留明暗主题与证据回溯。</small>
-            <span class="style-badge">切过去</span>
-          </button>
-          <button type="button" class="style-option is-active" data-style="fun" aria-current="true">
-            <b>💥 整活版</b>
-            <small>漫画通缉榜、红温黄豆、弹幕与拍桌粒子。</small>
-            <span class="style-badge">当前</span>
-          </button>
-        </div>
-        <p class="settings-note">切换只换外观，分析结果不变；会记住选择。</p>
-      </section>
-      <section class="settings-section">
-        <div class="settings-section-head">
-          <div class="settings-label">自定义词库</div>
-          <span id="lexiconSource" class="settings-source">读取中…</span>
-        </div>
-        <p class="settings-note">编辑完整词库 JSON 后保存。内置词条不会被删除，新增的 terms / patterns / safe_patterns 会写入用户覆盖；「保存并重算全部」会让历史评分也使用新词库。</p>
-        <textarea id="lexiconEditor" class="lexicon-editor" spellcheck="false" placeholder='{"version":"0.3","categories":{...}}'></textarea>
-        <div class="settings-actions">
-          <button id="lexiconSave" type="button" class="comic-btn btn-red">保存</button>
-          <button id="lexiconRescan" type="button" class="comic-btn">保存并重算全部</button>
-          <button id="lexiconReset" type="button" class="comic-btn">恢复默认</button>
-          <span id="lexiconStatus" class="settings-status" role="status" aria-live="polite"></span>
-        </div>
-      </section>
-    </div>
-  </div>
-</div>
+<dialog class="rm-dialog" id="guard" aria-labelledby="veto" aria-describedby="reason">
+  <div class="g-head"><span class="g-siren"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m5.5 5.5 13 13"/></svg><span><b>A</b><i class="divide">➗</i> · Claude 护短</span></span><span id="seq"></span><button class="quit" type="button" aria-label="关闭护短弹窗" data-close><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <div class="g-body">
+   <div class="g-story">
+     <svg viewBox="-12 0 180 155" xmlns="http://www.w3.org/2000/svg" class="guard-art" aria-hidden="true">
+ <defs>
+  <linearGradient id="skin" x2="0.2" y2=".92"><stop stop-color="#ff6234"/><stop offset=".55" stop-color="#ffb020"/><stop offset=".82" stop-color="#ffdf22"/><stop offset="1" stop-color="#ffa516"/></linearGradient>
+  <pattern id="tones" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#170e00"/></pattern>
+ </defs>
+ <g stroke-linecap="round" stroke-linejoin="round" stroke="#141414" stroke-width="3.6">
+  <path d="M143 99l17 4-14 2m-6 8 12 8m-8-26 11-4M28 120l-13 10m8-19-16 3" fill="none"/>
+  <path d="M61 32 50 3l16 10 11-8 3 16m52 6L147 9l-2 16 16-1-19 19" fill="#fff" stroke-width="3.5"/>
+  <ellipse cx="85" cy="139" rx="54" ry="7" fill="#141414" stroke="none"/>
+  <g transform="rotate(8 88 83)">
+   <circle cx="86" cy="82" r="55" fill="url(#skin)" stroke-width="4.5"/>
+   <path d="M42 105q48 51 95-9c-8 29-28 39-49 39-21 0-38-9-46-30" stroke="none" fill="url(#tones)" opacity=".5"/>
+   <path d="M61 52q8-10 25-12" stroke="#fff9" stroke-width="6" fill="none"/>
+   <path d="M102 42q6 6-1 11m10-11q-6 6 1 10m-10-11q5 5 9 0m-9 13q5-5 9 0" fill="none" stroke="#bb161b" stroke-width="2.8"/>
+   <g fill="#fff">
+    <path d="M61 64l27 8c-4 18-28 17-27-8zm65-5-24 13c11 16 28 7 24-13z"/>
+    <path d="M56 62l33 10m10 0 31-17" stroke-width="6"/>
+    <ellipse cx="79" cy="74" rx="3" ry="4" fill="#151515" stroke="none"/>
+    <ellipse cx="115" cy="69" rx="3" ry="4" fill="#151515" stroke="none"/>
+    <path d="M72 99q13-21 42-9c11 12 3 28-20 28-20 1-27-7-22-19" fill="#241719"/>
+    <path d="M76 96q15-14 36-5l-2 5q-12-2-32 5z" stroke-width="1.5"/>
+    <path d="M82 114c6-10 21-15 32-7-6 10-23 12-32 7" stroke-width="1" fill="#ff5461"/>
+   </g>
+   <path d="M53 88l3-6m4 9 3-6m61 5 3-6m4 7 2-6" stroke-width="2.8" stroke="#e52617"/>
+  </g>
+  <g transform="rotate(-13 38 80)">
+   <path d="M35 50h9v85q-5 4-9 0z" fill="#fff"/>
+   <circle cx="39" cy="44" r="34" fill="#111"/>
+   <circle cx="37" cy="41" r="34" fill="#fff" stroke-width="4"/>
+   <circle cx="37" cy="41" r="25" stroke="#ed2029" fill="none" stroke-width="9"/>
+   <path d="M20 24l34 34" stroke="#ed2029" stroke-width="9"/>
+   <path d="M29 90c-6-8 8-15 21-11q9 3 5 11 7 6 1 11 4 6-4 11-19 11-25 1c-9-2-13-13-5-20z" fill="#fff"/>
+   <path d="M53 90q-5-3-11-1m14 12q-6-3-12-2m-17 13q-6-12 4-14 9-2 5-9-4-3-9 1" stroke-width="2.7" fill="none"/>
+  </g>
+  <path d="M115 123q-11-6-4-14 4-3 8-1 4-12 13-7 13-2 13 10 9 8 2 16-4 9-15 8-15 1-17-12" fill="#fff"/>
+  <path d="M119 108q2-3 5 2l1 6m6-14 3 10m10-3-1 5" fill="none" stroke-width="2.7"/>
+ </g>
+</svg>
 
-<script src="/static/report-common.js"></script>
+     <div class="g-script"><h2 id="veto">不准骂模型<span>！</span></h2><p id="reason"></p></div>
+   </div>
+   <div class="g-actions"><button type="button" id="again">我偏要骂</button>
+    <button type="button" class="chant" data-sing><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(38 12 12)"><circle cx="12" cy="7" r="5.5"/><path d="M8.5 11.5 10.3 22h3.4l1.8-10.5M7 7h10M11 15h2"/></g></svg><span>跟我一起说 Fxxk Dario<small>（达里奥）</small></span></button>
+   </div>
+  </div>
+</dialog>
+
 <script src="/static/report.js"></script>
 </body>
 </html>

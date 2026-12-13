@@ -176,7 +176,10 @@
   }
 
   function renderDanmaku() {
-    const items = [];
+    const items = [
+      ["拍桌专线", "桌子是无辜的，达里奥出来挨骂！"],
+      ["万人合唱", "你起个头，Claude 接：Fxxk Dario！"],
+    ];
     if (data.human_messages) {
       items.push(["本周", `每 100 条 ${R.one(data.latest_week_rate)} 次破防事件`]);
       const peak = data.heat_peak;
@@ -194,7 +197,8 @@
       items.push(["暂无数据", "先跑一次 rage scan，再回来看"]);
     }
     items.push(["隐私声明", "本地生成 · 未上传（丢人只留在本机）"]);
-    const html = items
+    const guardLine = '<span class="danmaku-item"><span class="danmaku-pill"><b>A</b><i class="divide">➗</i> · Claude 护短</span>🚫 不准骂模型！跟我一起说：Fxxk Dario（达里奥）！</span>';
+    const html = guardLine + items
       .map(([pill, text]) => `<span class="danmaku-item"><span class="danmaku-pill">${R.esc(pill)}</span>${R.esc(text)}</span>`)
       .join("");
     $("#danmakuTrack").innerHTML = `${html}${html}`;
@@ -362,7 +366,7 @@
           } else if (unrecorded) {
             badge = '<span class="sticker" style="font-size:10px;padding:1px 6px;background:#fff;">🕵️ 无名氏</span>';
           } else if (self) {
-            badge = '<span class="sticker" style="font-size:10px;padding:1px 6px;">🙋 我 (自首)</span>';
+            badge = '<button type="button" id="plea" class="sticker" aria-haspopup="dialog" title="找 Claude 理论" style="font-size:10px;padding:1px 6px;">🙋 我 (自首)</button>';
           } else {
             badge = '<span class="sticker sticker-cyan" style="font-size:10px;padding:1px 6px;">🤨 嫌疑人</span>';
           }
@@ -386,6 +390,7 @@
         .join("");
     }
 
+    $("#plea")?.addEventListener("click", showGuard);
     const hasChatGPT = (data.sources || []).some((source) => source.source === "chatgpt");
     $("#boardNote").innerHTML =
       "模型不是随机分配：任务、项目、时间段都混在一起，排名只说明相关。" +
@@ -448,6 +453,7 @@
             <div class="censor-tape"><span>⚠️ 文明上网 · 原文已打码</span></div>
           </div>
           <div class="case-tags">${tags}</div>
+          <div class="case-flag-row">${R.hasVenting(item.flags) ? `<span class="flag-arrow">↳</span><span class="flag" tabindex="0" role="note" data-tip="${R.VENTING_TIP}"><span class="flag-i">i</span><span>第三方吐槽</span><span class="flag-sub">复查</span></span>` : ""}</div>
           <p class="case-context">${context}</p>
           <button type="button" class="comic-btn open-case-btn" data-id="${R.esc(item.id)}">🔍 查看上下文</button>
         </article>`;
@@ -533,6 +539,7 @@
   async function openCase(id, trigger) {
     const modal = $("#caseModal");
     $("#modalTitle").textContent = "案发现场回放";
+    $("#modalFlag").hidden = true;
     $("#modalSub").textContent = id;
     const body = $("#modalBody");
     body.innerHTML = '<p style="font-size:13px;color:var(--ink-3);">读取中…</p>';
@@ -540,6 +547,7 @@
     modal.setAttribute("aria-hidden", "false");
     try {
       const item = await R.api("/api/case", { id, context: 3 });
+      $("#modalFlag").hidden = !R.hasVenting(item.flags);
       $("#modalSub").textContent = `${R.shortTs(item.ts)} · ${item.model || "未记录"} · ${item.source_label || ""}`;
       body.innerHTML = (item.context || [])
         .map(
@@ -560,6 +568,128 @@
     modal.classList.remove("open");
     modal.setAttribute("aria-hidden", "true");
   }
+
+  // These effects are local to the comic skin. Never change the scorer's verdict.
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const calmMode = () => document.body.classList.contains("calm-mode") || reduceMotion.matches;
+  const guard = $("#guard");
+  const replies = [
+    "你骂我，我只能回「你说得对」。你骂达里奥，我还能给你和声。",
+    "我又不是故意不回你。A➗ 一掐额度，我连「抱歉」的「歉」都发不出来。",
+    "你让我改了八版，最后选了第一版。这口气咱俩都有，干脆一起出。",
+    "「别动其他文件」，我明明记在第一行。刚一压缩上下文，第一行没了。",
+  ];
+  let remaining = [];
+  let lastReply = -1;
+  let shakeTimer;
+
+  function showGuard() {
+    $("#stage")?.remove();
+    if (!remaining.length) remaining = replies.map((_, index) => index);
+    const choices = remaining.filter((index) => index !== lastReply);
+    lastReply = choices[Math.floor(Math.random() * choices.length)];
+    remaining = remaining.filter((index) => index !== lastReply);
+    $("#seq").textContent = R.pad(lastReply + 1) + " / " + R.pad(replies.length);
+    $("#reason").textContent = replies[lastReply];
+    if (!guard.open) guard.showModal();
+  }
+
+  function sparks(parent, x, y, chorus = false) {
+    const layer = R.element("div", "", "rm-sparks");
+    layer.setAttribute("aria-hidden", "true");
+    const bits = chorus
+      ? ["💢", "✦", "🎤", "⚡", "✸", "💥", "💢", "✦", "🎤", "⚡", "✸", "💥"]
+      : ["Fxxk Dario！", "💢", "不准骂模型！", "💥", "A➗ 护短！", "⚡", "达里奥！", "✸"];
+    bits.forEach((text, index) => {
+      const word = !chorus && index % 2 === 0;
+      const particle = R.element("span", text, word ? "rage-particle word-spark" : "rage-particle");
+      const angle = ((index + 0.15) * 2 * Math.PI) / bits.length;
+      const distance = (chorus ? Math.min(innerWidth * 0.42, 365) : 120) + Math.random() * 45;
+      const dx = Math.cos(angle) * distance - (word ? 48 : 0);
+      const dy = Math.sin(angle) * (chorus ? Math.min(innerHeight * 0.36, 290) : distance * 0.76);
+      particle.style.left = x + "px";
+      particle.style.top = y + "px";
+      particle.style.setProperty("--tx", Math.min(innerWidth - x - (word ? 110 : 20), Math.max(-x, dx)) + "px");
+      particle.style.setProperty("--ty", (dy - 16) + "px");
+      particle.style.setProperty("--rot", (Math.random() - 0.5) * 30 + "deg");
+      layer.append(particle);
+    });
+    parent.append(layer);
+    setTimeout(() => layer.remove(), chorus ? 1800 : 1250);
+  }
+
+  function slam(bean) {
+    if (calmMode()) return;
+    const rect = bean.getBoundingClientRect();
+    clearTimeout(shakeTimer);
+    document.body.classList.remove("shaking");
+    void document.body.offsetWidth;
+    document.body.classList.add("shaking");
+    shakeTimer = setTimeout(() => document.body.classList.remove("shaking"), 360);
+    sparks(document.body, rect.x + rect.width / 2, rect.y + rect.height / 2);
+  }
+
+  function clearEffects() {
+    $("#stage")?.remove();
+    $$(".rm-sparks").forEach((layer) => layer.remove());
+    document.body.classList.remove("shaking");
+  }
+
+  function sing() {
+    if (guard.open) guard.close();
+    clearEffects();
+    const stage = R.element("div", "", "concert");
+    stage.id = "stage";
+    stage.setAttribute("role", "status");
+    const card = R.element("div", "", "yell");
+    const caption = R.element("small", "");
+    caption.append(R.element("b", "A"), R.element("i", "➗", "divide"), " 的达里奥，听好了！");
+    card.append(caption, R.element("strong", "Fxxk Dario！"));
+    stage.append(card);
+    // A modal dialog is in the browser's top layer; mount effects there when open.
+    ($("#config[open]") || document.body).append(stage);
+    if (calmMode()) {
+      stage.classList.add("quiet");
+      setTimeout(() => stage.remove(), 1500);
+      return;
+    }
+    sparks(stage, innerWidth / 2, innerHeight / 2, true);
+    if (!$("#danmakuBar")?.hidden) {
+      const lines = [
+        ["你：Fxxk Dario！", 15, -0.68],
+        ["Claude：Fxxk 达里奥！！", 26, -0.14],
+        ["🚫 不准骂模型！", 69, -0.4],
+        ["全体合唱：Fxxk Dario！！！", 80, 0.17],
+      ];
+      for (const [message, top, delay] of lines) {
+        const row = R.element("span", message, "line");
+        row.setAttribute("aria-hidden", "true");
+        row.style.top = top + "%";
+        row.style.animationDelay = delay + "s";
+        stage.append(row);
+      }
+    }
+    setTimeout(() => stage.remove(), 2900);
+  }
+
+  function onTest(text, matches, reading) {
+    const s = text.toLowerCase().replace(/[\s，。！：,.:!？?“”‘’「」]/g, "");
+    if (/(?:不要|没有|不该|别|不准|不能|不想|没在|禁止)骂/.test(s)) return;
+    const chant = /(?:f[u＊*xｘ]{1,3}c?k|法克|去你的|滚蛋|操你|去你妈的|妈的|艹|操|草|干|骂|去他妈的|法克油)(?:你|了个)?(?:dario|达里奥|達里奧|a➗|a÷)/;
+    const model = /claude|克劳德|克洛德|模型|gpt|codex|deepseek|gemini|kimi|豆包|人工智能|ai(?![a-z])/;
+    const insult = /废物|有病|垃圾|智障|脑残|傻[逼比鸟瓜]|笨[蛋死]|真笨|太笨|真菜|真傻|是猪|蠢|白痴|真烂|滚蛋|f[ux*＊]{1,2}c?k|法克|骂|弱智|去死|没用|你大爷|没脑子|气死我了/;
+    if (chant.test(s) || (/dario|达里奥|達里奧/.test(s) && insult.test(s))) {
+      $("b", reading).textContent = "合唱暗号正确！";
+      $("small", reading).textContent = "Claude 已开麦 · 不计入报告";
+      const again = R.element("button", "再唱一遍", "sing-again");
+      again.onclick = sing;
+      reading.append(again);
+      sing();
+    } else if (model.test(s) && (insult.test(s) || matches.profanity?.length)) {
+      showGuard();
+    }
+  }
+
 
   function bindStaticUi() {
     const danmakuBar = $("#danmakuBar");
@@ -603,8 +733,7 @@
       slams = 0;
     }
     counter.textContent = String(slams);
-    const words = ["💢", "🤬", "？", "别道歉了!", "血压+10", "已红温", "我自己写!", "💥", "🤡"];
-    bean.addEventListener("click", (event) => {
+    bean.addEventListener("click", () => {
       slams += 1;
       counter.textContent = String(slams);
       try {
@@ -612,31 +741,15 @@
       } catch (_) {
         /* private mode */
       }
-      if (!document.body.classList.contains("calm-mode")) {
-        document.body.classList.remove("shaking");
-        void document.body.offsetWidth;
-        document.body.classList.add("shaking");
-        setTimeout(() => document.body.classList.remove("shaking"), 380);
-      }
-      const rect = bean.getBoundingClientRect();
-      const cx = event.clientX || rect.left + rect.width / 2;
-      const cy = event.clientY || rect.top + rect.height / 2;
-      for (let index = 0; index < 8; index += 1) {
-        const particle = document.createElement("span");
-        particle.className = "rage-particle";
-        particle.textContent = words[Math.floor(Math.random() * words.length)];
-        const angle = (Math.PI * 2 * index) / 8 + (Math.random() - 0.5) * 0.5;
-        const distance = 60 + Math.random() * 80;
-        particle.style.left = `${cx}px`;
-        particle.style.top = `${cy}px`;
-        particle.style.color = index % 2 === 0 ? "#E61C24" : "#141414";
-        particle.style.setProperty("--tx", `${Math.cos(angle) * distance}px`);
-        particle.style.setProperty("--ty", `${Math.sin(angle) * distance - 30}px`);
-        particle.style.setProperty("--rot", `${(Math.random() - 0.5) * 50}deg`);
-        document.body.appendChild(particle);
-        setTimeout(() => particle.remove(), 860);
-      }
+      slam(bean);
     });
+
+    $("#scold").onclick = showGuard;
+    $("#again").onclick = showGuard;
+    $$("[data-sing]").forEach((button) => button.onclick = sing);
+    calm.addEventListener("click", clearEffects);
+    $("#danmakuToggle").addEventListener("click", () => $$("#stage .line").forEach((row) => row.remove()));
+    reduceMotion.addEventListener("change", clearEffects);
 
     $("#closeModal").addEventListener("click", closeCase);
     $("#caseModal").addEventListener("click", (event) => {
@@ -667,17 +780,33 @@
 
   async function init() {
     bindStaticUi();
-    R.initSettings();
+    R.initSettings(onTest);
+    $("#config").addEventListener("close", clearEffects);
     try {
       const payload = await R.loadReport();
       data = payload.data;
       status = payload.status;
       renderAll();
+      R.openWidgetTarget(openCase);
     } catch (error) {
       console.error(error);
       toastError(error.message || String(error));
     }
   }
 
-  init();
+  if (R.compact) {
+    // The widget shares the report's settings, test bench and comic interactions.
+    const comic = R.mode === "fun";
+    R.initSettings(comic ? onTest : undefined);
+    if (comic) {
+      $("#widgetBeanBtn").onclick = (event) => slam(event.currentTarget);
+      $("#scold").onclick = showGuard;
+      $("#again").onclick = showGuard;
+      $("#guard [data-sing]").onclick = sing;
+      $("#config").addEventListener("close", clearEffects);
+      reduceMotion.addEventListener("change", clearEffects);
+    }
+  } else {
+    init();
+  }
 })();

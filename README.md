@@ -37,6 +37,7 @@
 - 直接骂 AI：你tm、你他妈、你是猪、猪脑子、蠢猪、笨猪、有什么毛病、有病吧、脑子有病等按辱骂计；你管那么多、自以为是、你以为我想不到归质疑信号，通常要和问号、感叹号或其他信号一起才构成事件。
 - 常见技术词不误伤：可靠、回滚、计算了、积累了、操作、草稿、靠谱、垃圾回收、废物利用等；「这个接口有什么毛病」这类技术追问不算辱骂。
 - 草莓、草稿、操作、靠谱、滚动、回滚、垃圾回收、司马光/司马迁等专名已加入排除。
+- **第三方吐槽标记（只读）**：消息像是在向 AI 吐槽 Mac / Windows / 同步 / 账号等第三方问题，且上一轮 AI 在诊断而不是交付时，记 `venting`。它只用于复查，不改变分数和破防判定；`rage case` / `rage explain` 会显示「标记：第三方吐槽」。评分版本 0.3 起提供。
 
 阈值和词表都可以用 `--lexicon` 换成自己的 JSON；词库版本写在数据库里，便于以后重算。
 
@@ -146,6 +147,7 @@ Windows 默认数据库为 `%LOCALAPPDATA%\AIRageMonitor\rage.sqlite`。
 - **macOS**：[apps/macos](apps/macos)，Swift 菜单栏 App，`swift build` / `./build_app.sh`。
 - **Windows**：[apps/windows](apps/windows)，Tauri 2 托盘 App（待 Windows 实机编译）。
 - **Magpie**：[magpie-plugin](magpie-plugin)，侧栏快照 + `rage_*` 工具 + 实时 hooks；本地相似/可选 embedding 搜索。
+- **Docker**：[deploy/docker](deploy/docker)，核心 + Web 的 Dockerfile / compose；Magpie 装在容器里时用 `RAGE_API_URL` / `RAGE_API_TOKEN` 连 sidecar 或宿主 daemon。
 
 安装与接入细节见 [integrations/README.md](integrations/README.md) 和 [HANDOFF.md](HANDOFF.md)。
 

@@ -1,8 +1,14 @@
 # HANDOFF · AI Rage Monitor
 
-**日期：2026-12-12** · **状态：P0 完成；两套真实数据报告页（整活版 / 简洁版）已完成；MCP、Claude Code / Codex / Antigravity 接入、macOS 壳、Magpie 插件 / hooks / 本地相似搜索已完成并装进本机 Magpie；Windows Tauri 壳已写但未在 Windows 编译。**
+**日期：2026-12-13** · **状态：P0 完成；两套真实数据报告页（整活版 / 简洁版）已完成；MCP、Claude Code / Codex / Antigravity 接入、macOS 壳、Magpie 插件 / hooks / 本地相似搜索已完成并装进本机 Magpie；Windows Tauri 壳已写但未在 Windows 编译。**
 
 **私有仓库：** https://github.com/sabercomo/ai-rage-monitor （private，main 已推送）
+
+**2026-12-13 小组件与明暗模式**：整活 / 简洁风格与外观独立。完整报告和 400×640 小组件可用日月按钮切换明暗，在设置中选择跟随系统；Magpie 只读侧栏单独选择浅色、深色或跟随 Magpie。保留原标题卡。修复报告窗口误拦截自身导航导致的白屏。小组件源在 `mockups/menubar.html`，用 `python3 tools/build_web.py` 生成；插件用 `node magpie-plugin/build-page.mjs` 同步两套报告，不覆盖 `page/data.js`。
+
+**2026-12-12 后端修复（`c2a84fb`，已推送）**：Magpie 改为按轮追加，文件重扫保留实时历史；CLI / MCP / HTTP 的相似搜索先筛事件再取前 N 条，本机 API 已实测。23:36 在正式库完成备份、重扫和历史重算，最新读数见第 3 节。未改界面或词库，评分版本仍为 0.3。
+
+**项目存档：** [.project-memory/handover.md](.project-memory/handover.md)（2026-12-12 23:03，供 GPT / 其他 agent 接手；与本文件冲突时以本文件和当前工作树为准）。
 
 新会话先读这份，再读 [方案.md](方案.md) 和 [形态方案.md](形态方案.md)。
 
@@ -42,14 +48,14 @@ src/rage/
   data/lexicon_zh.json         # 中文词库 v0.3
   ingest/{claude_code,codex,antigravity,claude_ai,chatgpt}.py
   web/                         # compact.html/js、report.html（整活）、report-simple.html（简洁）、report-common.js、report.js、report-simple.js、vendor/tailwindcss.js
-tests/                         # 72 个 Python 测试（当前工作树；含并行会话尚未提交的 serve 配置测试）
+tests/                         # 88 个 Python 测试（含服务配置与报告设置）
 tools/                         # build_web.py、make_tray_icons.py、serve_dev.sh
 integrations/claude-code/      # Claude Code 插件：.mcp.json、/rage、skill
 integrations/codex/            # Codex skill
 integrations/README.md
 apps/macos/                    # Swift 菜单栏 App（已 swift build）
 apps/windows/                  # Tauri 2 托盘 App（未编译验证）
-magpie-plugin/                 # Magpie 插件：page、tools、hooks、10 个 Node 测试
+magpie-plugin/                 # Magpie 插件：page、tools、hooks、12 个 Node 测试
                                # page/data.js 是运行时快照，已 gitignore，不入库
 ```
 
@@ -68,35 +74,40 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 ---
 
-## 3. 最后一次真实扫描（2026-12-12）
+## 3. 最后一次真实读数（2026-12-12）
 
-**457 会话 / 3,491 用户消息 / 187 次破防（5.4/100），扫描 8–9 秒；重算约 4 秒。**
-（默认库 `~/Library/Application Support/AIRageMonitor/rage.sqlite`；`.data` 开发库仍是旧快照，未随这次增量重算更新。）
+**23:36 正式库：462 会话 / 3,549 用户消息 / 191 次破防（5.4/100）。** 重扫 Claude Code、Codex、Antigravity、Claude.ai 本地导出（不清库，0 错误），再按词库 0.3 重算全部历史。原有 3,516 条用户消息无改分、无事件状态变化；新增事件来自 33 条新入库消息（Claude Code 两次，Codex 一次）。Magpie 70 条用户及助手消息全部保留；SQLite 完整性、外键及本机 API 计数核验通过。扫描前的副本已存入数据库目录下的 `before-rescan-*` 私有子目录。
+
+以下为当日 23:03 的历史快照：**459 会话 / 3,516 用户消息 / 188 次破防（5.3/100）。**
+（默认库 `~/Library/Application Support/AIRageMonitor/rage.sqlite`，2026-12-12 23:03 的 `rage stats --all` 读数。当天早些时候最后一次 `--reset` 全量扫描是 457 / 3,491 / 187，之后本机日志与 Magpie 实时轮次又写入 Claude Code +11、Codex +4、Magpie +10 条用户消息，事件 +1；本次没有重扫。`.data` 开发库仍是旧快照。）
 
 | 来源 | 会话 | 用户消息 | 事件 |
 |---|---:|---:|---:|
-| Claude Code | 301 | 1,950 | 87 |
-| Codex | 38 | 720 | 76 |
+| Claude Code | 303 | 1,961 | 88 |
+| Codex | 38 | 724 | 76 |
 | Antigravity | 22 | 266 | 9 |
 | Claude.ai | 93 | 530 | 15 |
-| Magpie | 3 | 25 | 0 |
+| Magpie | 3 | 35 | 0 |
 
-本周（2026-12-07）：10.1/100，指数 97/100（历史百分位），基线 3.5/100，31 个样本周。
+本周（2026-12-07）：9.7/100，指数 94/100（历史百分位），基线 3.5/100，31 个样本周。
 
 模型榜（必须和 n、95% 区间一起看）：
 
 | # | 模型 | n | 每百条 | 95% 区间 | 触发 |
 |---|---|---:|---:|---|---|
-| 01 | gpt-6.2-sol | 667 | 10.9 | 8.8–13.5 | 标点 / 音量 |
+| 01 | gpt-6.2-sol | 671 | 10.9 | 8.7–13.5 | 标点 / 音量 |
 | 02 | deepseek-v4.1-flash-sg | 62 | 9.7 | 4.5–19.5 | 标点 / 音量 |
 | 03 | claude-opus-5-5 | 981 | 4.9 | 3.7–6.4 | 返工指令 |
-| 04 | claude-sonnet-5-5 | 66 | 4.5 | 1.6–12.5 | 无语 / 失望 |
-| 05 | deepseek-v4.1-flash | 290 | 4.5 | 2.6–7.5 | 质疑 / 反问 |
+| 04 | deepseek-v4.1-flash | 301 | 4.7 | 2.8–7.7 | 质疑 / 反问 |
+| 05 | claude-sonnet-5-5 | 66 | 4.5 | 1.6–12.5 | 无语 / 失望 |
 | 06 | claude-opus-4-6 | 50 | 4.0 | 1.1–13.5 | 质疑 / 反问 |
+| 07 | claude-opus-4-8 | 329 | 3.0 | 1.7–5.5 | 质疑 / 反问 |
+| 08 | 未记录（Claude.ai） | 530 | 2.8 | 1.7–4.6 | 重复 / 复读 |
 | 09 | gemini-3.5-flash-lite | 225 | 2.7 | 1.2–5.7 | 重复 / 复读 |
+| 10 | claude-opus-5 | 111 | 0.9 | 0.2–4.9 | 质疑 / 反问 |
 
-- 气从哪儿来：标点 35.0%、质疑 28.6%、返工 21.5%、脏话 10.1%、无语 3.0%、重复 1.7%。
-- 「AI 防御/认错后的下一轮」：5.9/100 vs 基线 5.4/100 · **+9%**（n=153）。样稿里的 +41% 是虚构，不要照抄。
+- 气从哪儿来：标点 35.1%、质疑 28.8%、返工 21.4%、脏话 10.0%、无语 3.0%、重复 1.7%。
+- 「AI 防御/认错后的下一轮」：5.8/100 vs 基线 5.3/100 · **+8.6%**（n=155）。样稿里的 +41% 是虚构，不要照抄。
 - 长消息只信 profanity 之后，**已无 >1200 字的破防事件**；top cases 不再是粘贴/小说。
 
 **仍在 top 的真实案例**：第 1 名是 Claude.ai 里对硕导的私人吐槽（用户确实在生气，但不是冲 AI）；第 2 名 Mac/Windows 同步；第 3 名就是本轮截图里的面板权限爆粗，已按词库 0.3 计为 0.97。第 1 名是否算「对 AI 破防」是产品口径问题，暂保留。
@@ -120,7 +131,8 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 - 单独「算了」「？？？」不构成事件；同类多词（「你赢了」+「我自己写」）加权；**4 个以上连续感叹号**单独出现算事件。
 - 新增用户点名的压力话术：`你读没读过 AGENTS.md`、`你没读 design.md`、`你都没读文件`、`都是你…没读`、`你行不行`、`你是故意的吧`、`你在逗我吗`、`答非所问`、`听不懂人话`、`浪费我时间`、`气笑了`、`血压上来了`、`拳头硬了`、`什么鬼`、`离谱`、`回炉重造`、`没脑子`、`你瞎了吗/聋了吗`，以及英文 `did you even read`、`you're not listening`、`i already told you`。
 - 词库 v0.3 新增直接骂 AI 的短语：`你tm`、`你tmd`、`你他妈`、`你是猪`、`猪脑子`、`蠢猪`、`笨猪`、`有什么毛病`、`你有毛病`、`有病吧`、`你是不是有病`、`脑子有病`，按辱骂计；`你管那么多`、`自以为是`、`你以为我想不到`归质疑，单独仍是轻度信号，和截图里的问号/感叹号或其他信号一起才成事件。
-- 评分阈值仍为 `score >= 0.5`；词库版本 0.3，评分版本 0.2。
+- 评分阈值仍为 `score >= 0.5`；词库版本 0.3，评分版本 0.3。
+- **2026-12-12 新增只读标记 `venting`（评分版本 0.3）**：识别「向 AI 吐槽第三方」而不是「冲 AI 发火」，只写 `flags`，不改 `score` / `is_event`；`rage case` / `rage explain` 显示「标记：第三方吐槽」。真实库只读回放 3,499 条：分数、raw、事件判定、类别零差异；4 条 Mac/Win 吐槽被标记，7 条冲 AI 的返工/质疑未被标记。报告页徽标已出样稿 `mockups/venting-badge.html`，但按用户 2026-12-12 的决定不接入报告；`venting` 只留在数据层。
 
 **仍存在的局限**：关键词规则不理解反讽/压抑抱怨；创意写作过滤是启发式；私人吐槽会被算进破防。后续应做 `rage label` 校准而不是继续放宽全局词表。
 
@@ -154,6 +166,7 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 - API：`/api/summary`、`/api/status`、`/api/search`、`/api/case`、`/api/explain`、`/api/scan`、`/api/rescore`、`/api/ingest`、`/api/index`、`/api/lexicon`（GET / POST / reset）；SSE `/events`。
 - `/api/summary` 的 compact 额外给 `today_events`、`last_hour_events`、`sparkline`、`delta_rate`、`latest_case`。
 - `tools/build_web.py` 从 `mockups/menubar.html` 重新生成 compact 模板；改样稿后要重跑。
+- Docker：`deploy/docker/` 提供 Dockerfile / compose / README；`rage serve` 支持 `--host` + `RAGE_TOKEN`，`RAGE_DB` 现在 CLI 也生效；Magpie 插件支持 `RAGE_API_URL` + `RAGE_API_TOKEN` 跨容器访问。镜像构建 / 容器实跑未验证（本机 Docker daemon 未运行）。
 
 ### 5.4 macOS
 
@@ -180,8 +193,9 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
   - 只认「请求最后一条就是人类 user 文本」的一轮；tool_result、`<severity>`、`<tools-used-before-summary>`、`<transcript>`、`Thinking`、文件更新回执等一律跳过。工具续轮因此不会入库；Claude Code / Codex 的多轮工具对话由日志扫描覆盖。
   - 只收 `origin` 为 `local` / `magpie-key`，默认跳过 subagent，5 分钟去重。
   - 已用本机 Magpie 网关发一条 16-token 的 `auto/deepseek-v4.1-flash` 请求，确认 hooks 把 user「只回复 OK 两个字母」+ assistant「OK」写成一条 `magpie` 会话；验证后删除了该测试行。
-- 语义搜索：`rage_search semantic=true` 默认本地 bigram；设置 `RAGE_EMBED_URL` / `RAGE_EMBED_MODEL` 后 `rage index` 建向量，自动改走向量。已用本地 stub embedding 端点验证索引与检索。
-- 测试：`cd magpie-plugin && npm test`（10 个 Node 测试，含 tool_result / harness 过滤和 `turnFrom`）。
+- 实时存储：`pipeline.ingest_turn` 事务内去重，仅读取上一条用户消息和上一条助手消息作评分上下文；历史不截断。旧版已经丢失的轮次无法从 Magpie hooks 回填。`scan --reset` 仅在选中的文件来源完整扫描成功后清理未再出现的会话，保留未选来源与 Magpie；扫描结果的总计仍按所选来源统计。
+- 语义搜索：`rage_search semantic=true` 默认本地 bigram；`events_only` 在 SQL 取候选时生效。仅在筛选范围内的消息都已有当前模型向量时走向量，否则回退 bigram，避免漏掉新消息。embedding 限回环地址，不经代理、不跟随重定向；已用本地 stub 验证，未接真实模型。
+- 测试：`cd magpie-plugin && npm test`（12 个 Node 测试，含 tool_result / harness 过滤和 `turnFrom`）。
 
 ### 5.7 Antigravity（反重力）
 
@@ -200,7 +214,7 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 - 用户覆盖文件默认在数据库同目录 `lexicon_user.json`；`RAGE_LEXICON` 可覆盖路径。
 - 格式只包含增量：`terms`、`patterns`、`safe_patterns`，按内置的六个类别组织；只追加，内置词条不可删。
-- 词库版本显示为 `0.3+user-<hash>`；新词只影响之后的 scan/ingest，已有数据要重扫。
+- 词库版本显示为 `0.3+user-<hash>`；新词只影响之后的 scan/ingest，已有数据用 `rage rescore` 重新评分，不替换消息或删除向量。
 - CLI：`rage lexicon path/list/add/remove/reset`，支持 `--category` 和 `--regex`；`rage rescore` 只按现有消息重算。
 - 本地 API：`GET /api/lexicon`、`POST /api/lexicon`（body `{lexicon}`，服务端只保存相对内置的增量）、`POST /api/lexicon/reset`、`POST /api/rescore`（安全重算，不清库）；都需要 `X-Rage-Token`。报告页设置弹窗已接这个契约：风格切换、词库编辑、保存、恢复默认、保存并重算。
 - MCP：`rage_lexicon`（list/add/remove）。
@@ -209,13 +223,15 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 ## 6. 验证状态
 
-- Python：当前工作树 72 tests OK（本任务新增报告摘要、词库与用户词库测试；另有并行会话尚未提交的 serve 配置测试）；五个解析器 fixture（含 Antigravity protobuf）；评分回归；MCP；ingest 会话上下文/去重；bigram 与 embedding 检索。
+- Python：当前工作树 88 tests OK，compileall 通过。新增回归见 `tests/test_live.py`：25 轮保留 50 条消息、并发重投、重扫范围、重算保留向量、两种检索模式先筛事件、回环地址与重定向限制。临时库 CLI、MCP JSON-RPC、HTTP 三个入口均实测 `limit=1` 开关事件筛选时命中预期 ID。
+- 后端验证仅在临时副本执行：3,516 条用户消息重算前后 `scores` 逐字段零差异，仍为 188 个事件。另用本机 CLI 对副本跑默认三个文件来源 `scan --reset`：363 个会话 / 2,961 条用户消息 / 175 个事件 / 0 个错误（不含未选来源）；Magpie 3 会话、70 条消息、35 条评分逐字段一致，未选 Claude.ai 消息数不变，外键、完整性和会话条数检查通过。正式库读数仍见第 3 节。
 - Node/Magpie：12 tests OK（新增远程 daemon 配置与 API 测试）；语法检查通过。
 - 页面：Chrome / Playwright 在真实 DB 上验证两套报告（1440px 桌面、390px 手机）：数据、图表、热力、案发现场、弹窗、弹幕/冷静/打码、趋势表、简洁版明暗主题均可用；无 console error、无外网请求、无横向溢出。400px compact 和 380px Magpie page 也已截图。截图中包含真实对话片段，只作本地验证，不要提交到仓库。
-- macOS：build + 启动 + daemon 请求验证；未做原生 UI 截图。
+- macOS：Swift debug / release 构建、临时签名校验、替换并启动 `~/Applications/RageMonitor.app`、本地服务与页面资源校验通过。WKWebView 实测菜单栏和置顶面板的完整报告入口、两种风格、跨窗口明暗同步。400×640 实窗无溢出，底部贴合；脱敏回归截图在本机 `artifacts/widget-appearance/`，不入库。
+- 外观回归：Chrome 对照确认样稿，报告、小组件的两套风格均验证明暗、系统跟随与切换后保留；真实 Magpie 侧栏验证三档外观和跨风格保存，已恢复跟随 Magpie。宿主主题变化用本机桥接脚本与沙箱事件模拟，未修改系统或 Magpie 全局偏好。
 - Windows：未编译。
 - Magpie：路径插件已装并 on；5 个工具、页面、async hook 均加载；页快照写真实数据；真实网关请求的 user+assistant 已成功 ingest；tool_result / harness 过滤后不再污染；页面已在真实 Magpie 侧栏显示（94 分，来源含 Antigravity）。
-- 真实扫描：8–9 秒；默认库 457 / 3,491 / 187；`/api/rescore` 实测约 4 秒且计数不变（`.data` 开发库未随这次重算更新）。
+- 真实读数：2026-12-12 23:03 `rage stats --all` 默认库 459 / 3,516 / 188；当天最后一次 `--reset` 全量扫描 8–9 秒、457 / 3,491 / 187，之后本机日志与 Magpie 实时轮次继续增量写入；`/api/rescore` 实测约 4 秒且计数不变（`.data` 开发库未随这次重算更新）。
 - 词库 0.3 真实库重算：重扫前 3,438 条用户消息 / 178 个事件，旧/新词库对比新增 0 个事件（新词只出现在创意写作、整条跳过）；增量重扫后 3,471 / 187，增量来自期间新消息。截图示例「你tm 是猪」0.94、「有什么毛病」0.80、「你管那么多…傻逼」0.97、「谁让你替我做决定」0.87，均已入库并计为事件。
 
 **未验证/待办**：
@@ -223,7 +239,7 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 1. Windows 实机 `cargo tauri build`，修 API/配置兼容。
 2. macOS 原生交互（popover 位置、NSPanel 跨 Space、登录启动、状态栏图标在深浅色菜单栏的可见性）。
 3. 两套报告页的真人视觉签收（自动截图和交互验证已过，尚未由用户逐屏确认）。
-4. `rage label` 校准模式；把 top case 里的私人吐槽与对 AI 的不满分开。
+4. `rage label` 校准模式；把 top case 里的私人吐槽与对 AI 的不满分开。`venting` 只读标记已能进 flags / CLI；报告页徽标样稿已出，但决定不接入。
 5. 打包：macOS 签名/公证/Homebrew；Windows Authenticode + NSIS/MSI + WebView2；Python sidecar。
 6. 语义索引接真实的本地 embedding（Ollama / Magpie `/v1/embeddings`），不要用云端。
 7. Antigravity 助手正文不可得；该来源的转移率暂时空着。

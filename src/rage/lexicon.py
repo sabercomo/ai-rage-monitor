@@ -8,6 +8,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
@@ -83,6 +84,112 @@ def _looks_like_reference_list(text: str, profanity_hits: list[str]) -> bool:
     if len(set(profanity_hits)) < 3:
         return False
     return sum(1 for marker in _REFERENCE_MARKERS if marker in text) >= 2
+
+
+# Read-only review flag. The scorer can tell that a message is emotionally
+# negative, but not who it is aimed at. When the previous assistant turn was
+# diagnosing an external problem (and not reporting work just delivered), a
+# message that reports a third-party mishap is more likely venting to the
+# assistant than rage at it. This flag never changes score/is_event.
+_VENTING_AI_CUES = (
+    "你", "您", "你说的", "你写的", "你给的", "你刚才", "你上次",
+    "你搞错", "你弄错", "重写", "重新来", "再来一遍", "读题",
+    "看清楚", "我说的是", "不是这个意思", "答非所问", "又错",
+    "还是不对", "没听懂", "幻觉", "胡说", "编造", "自作主张",
+    "解释", "回答", "说法", "结论", "判断", "建议", "方案",
+    "输出", "生成", "模型",
+)
+_VENTING_AI_AGENCY = re.compile(
+    r"给我\s*(?:写|改|生成|做|弄|搞|回答|回|部署|删|加|更新|重写|重做)"
+)
+_VENTING_WORK_REQUESTS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        r"(?:先|要|需要|不用|不需要|赶紧|尽快|帮我|给我|可以|能否|能不能|怎么不|为什么不|为啥不)[^，。！？]{0,4}(?:修|改|删|加|更新|部署|撤回|重做|重写)",
+        r"(?:修|改|删|加|更新|部署|撤回|重做|重写)(?:一下|一遍|这个|下|掉|了|吧)",
+        r"(?:这个|这里|这段|这版|这个设计|这个逻辑|右上角|界面|布局|版本号)[^，。！？]{0,8}(?:不对|没对|有问题|要|需要|改|修|删|更新|不用|不需要)",
+        r"(?:这|那)(?:能|可以|要不要|需要|不用)(?:修|改|删|加|更新)",
+        r"(?:设计|逻辑|界面|布局|交互)[^，。！？]{0,6}(?:不对|没对|有问题)",
+        r"(?:推荐|建议)[^，。！？]{0,6}(?:不要|别|应该|用)",
+        r"(?:版本号)[^，。！？]{0,6}(?:更新|改|加|呢|啊|吗|？|\?)",
+        r"(?:发版|提交|合并|PR|按图|收上去|放一起|删了|撤回|撤销)",
+        r"(?:增加|加|删|去掉)[^，。！？]{0,8}(?:按键|按钮|功能|字段|入口|显示|一行|这段|这块)",
+    )
+)
+_VENTING_OTHER_AI = re.compile(
+    r"(?<![A-Za-z])(?:gemini|gpt|chatgpt|claude|codex|copilot|cursor|windsurf|cline)(?![A-Za-z])"
+    r"[^，。！？]{0,12}(?:给我|把我|改|写|生成|弄|搞|删|加|部署|回答|说)",
+    re.IGNORECASE,
+)
+_VENTING_WORK_REPORT = (
+    "已部署", "部署到", "已合并", "已发布", "已修复", "修复已写好",
+    "改好了", "已写好", "已重启", "服务已重启", "已提交", "已更新到",
+    "合并到", "PR #", "发版",
+)
+_VENTING_THIRD_PARTY = (
+    "mac", "windows", "win", "magpie", "workbuddy", "系统", "软件",
+    "账号", "同步", "功能", "版本", "更新", "服务器", "网络", "电脑",
+    "手机", "app", "插件", "数据库", "登录", "退出",
+)
+_VENTING_NARRATIVE = (
+    "明明", "昨晚", "刚才", "已经", "本来", "结果", "给我", "把我",
+    "那边", "这边", "它", "又",
+)
+_VENTING_EXTERNAL_EVENT = re.compile(
+    r"(?:我|我的|这边|那边|它|(?<![A-Za-z])(?:mac|win|windows)(?![A-Za-z])|"
+    r"系统|账号|同步|功能|版本|网络|电脑|手机|服务器|软件|插件)"
+    r"[^。！？]{0,15}(?:明明|刚|昨晚|刚才|已经|被|给我|把我|没了|过期|"
+    r"反向|失败|崩了|挂了)",
+    re.IGNORECASE,
+)
+
+
+def _vent_cue(text: str, cue: str) -> bool:
+    """Match ASCII product names on word boundaries, Chinese by substring."""
+    if cue.isascii() and any(ch.isalpha() for ch in cue):
+        return bool(
+            re.search(rf"(?<![A-Za-z]){re.escape(cue)}(?![A-Za-z])", text, re.IGNORECASE)
+        )
+    return cue in text
+
+
+def _has_ai_directed_cue(text: str) -> bool:
+    if any(_vent_cue(text, cue) for cue in _VENTING_AI_CUES):
+        return True
+    if _VENTING_AI_AGENCY.search(text):
+        return True
+    return any(pattern.search(text) for pattern in _VENTING_WORK_REQUESTS)
+
+
+def _quotes_previous(text: str, prev: str | None) -> bool:
+    if not prev or len(text) < 12 or len(text) > 1500:
+        return False
+    window = prev[:4000]
+    match = SequenceMatcher(None, text, window, autojunk=False).find_longest_match(
+        0, len(text), 0, len(window)
+    )
+    return match.size >= 10
+
+
+def _looks_like_third_party_venting(text: str, prev: str | None) -> bool:
+    """A conservative, read-only guess that the user is venting about a third
+    party rather than at the assistant. It deliberately errs on the side of
+    returning False; callers must treat it as a review hint, not a verdict.
+    """
+    if not text or _has_ai_directed_cue(text) or _VENTING_OTHER_AI.search(text):
+        return False
+    if _quotes_previous(text, prev):
+        return False
+    if prev and any(cue in prev for cue in _VENTING_WORK_REPORT):
+        return False
+    if not _VENTING_EXTERNAL_EVENT.search(text):
+        return False
+    third = [cue for cue in _VENTING_THIRD_PARTY if _vent_cue(text, cue)]
+    if not third:
+        return False
+    narrative = [cue for cue in _VENTING_NARRATIVE if cue in text]
+    overlap = [cue for cue in third if prev and _vent_cue(prev, cue)]
+    return bool(overlap) or len(third) >= 2 or (len(third) >= 1 and len(narrative) >= 2)
 
 
 USER_LEXICON_VERSION = 1
@@ -324,6 +431,7 @@ def effective_lexicon_payload(path: str | Path | None = None) -> dict[str, Any]:
     return {
         "source": "custom",
         "version": merged["version"],
+        "custom_terms": overlay.get("terms", {}),
         "lexicon": copy.deepcopy(merged),
     }
 
@@ -569,6 +677,11 @@ class Lexicon:
             and raw <= 2
             and next(iter(weights), "") in {"despair", "doubt"}
         )
+        # Review hint only: this never changes the score or event verdict.
+        if weights and not is_long and _looks_like_third_party_venting(
+            cleaned, prev_assistant_text
+        ):
+            flags.append("venting")
         return result(
             score=score,
             raw=raw,

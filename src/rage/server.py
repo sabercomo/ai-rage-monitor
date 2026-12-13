@@ -25,7 +25,9 @@ from . import pipeline, query, semantic, store
 from .aggregate import summary as build_summary
 from .lexicon import (
     Lexicon,
+    add_user_terms,
     effective_lexicon_payload,
+    remove_user_terms,
     reset_user_lexicon,
     save_effective_lexicon,
 )
@@ -283,15 +285,46 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
+        if path == "/api/score":
+            if not self._authorized():
+                # Do not interpret the unread test sentence as the next request.
+                self.close_connection = True
+                self._error(401, "unauthorized")
+                return
+            # The test bench never ingests text or opens the report database.
+            text = self._read_json().get("text")
+            if not isinstance(text, str) or not text.strip() or len(text) > 500:
+                self._error(400, "请输入 1–500 个字符。")
+                return
+            result = Lexicon.load_default().score(text)
+            self._json({
+                "score": result.score,
+                "is_event": result.is_event,
+                "matches": result.matches,
+            })
+            return
         if path == "/api/lexicon":
             if not self._authorized():
                 self._error(401, "unauthorized")
                 return
             payload = self._read_json()
             try:
-                result = save_effective_lexicon(
-                    store.default_lexicon_path(), payload.get("lexicon")
-                )
+                target = store.default_lexicon_path()
+                action = payload.get("action", "save")
+                if action == "save":
+                    result = save_effective_lexicon(target, payload.get("lexicon"))
+                elif action in ("add", "remove"):
+                    category, term = payload.get("category"), payload.get("term")
+                    if not isinstance(category, str) or not isinstance(term, str) or not term.strip():
+                        raise ValueError("请指定分类和词条。")
+                    # Edit only this literal, preserving regexes and changes made by other clients.
+                    edit = add_user_terms if action == "add" else remove_user_terms
+                    change = edit(target, [term], category)
+                    result = effective_lexicon_payload(target)
+                    if change["skipped"]:
+                        result["notice"] = change["skipped"][0]["reason"]
+                else:
+                    raise ValueError("未知词库操作")
             except (OSError, ValueError) as exc:
                 self._error(400, str(exc))
                 return
@@ -568,10 +601,22 @@ class Handler(BaseHTTPRequestHandler):
             return
 
 
+def _resolve_token(token: str | None = None) -> str:
+    """Use an explicit token (Docker / sidecar) or RAGE_TOKEN, else generate one."""
+    return (token or os.environ.get("RAGE_TOKEN") or "").strip() or secrets.token_urlsafe(24)
+
+
+def _display_host(host: str) -> str:
+    """A browser-usable host for the startup URL when binding to all interfaces."""
+    return "127.0.0.1" if host in {"0.0.0.0", "::"} else host
+
+
 def serve(
     db_path: str | Path | None = None,
     *,
+    host: str = "127.0.0.1",
     port: int = 0,
+    token: str | None = None,
     open_browser: bool = False,
 ) -> None:
     db_path = Path(db_path).expanduser() if db_path else store.default_db_path()
@@ -580,10 +625,12 @@ def serve(
     # fresh database would otherwise hit "database is locked".
     bootstrap = store.connect(db_path)
     bootstrap.close()
-    token = secrets.token_urlsafe(24)
-    httpd = RageHTTPServer(("127.0.0.1", port), Handler, db_path=db_path, token=token)
+    bind_host = (host or "127.0.0.1").strip()
+    token = _resolve_token(token)
+    httpd = RageHTTPServer((bind_host, port), Handler, db_path=db_path, token=token)
     actual_port = httpd.server_address[1]
     runtime = {
+        "host": bind_host,
         "port": actual_port,
         "token": token,
         "pid": os.getpid(),
@@ -593,7 +640,7 @@ def serve(
     }
     runtime_path = runtime_path_for(db_path)
     _write_runtime(runtime_path, runtime)
-    url = f"http://127.0.0.1:{actual_port}/?token={token}"
+    url = f"http://{_display_host(bind_host)}:{actual_port}/?token={token}"
     print(json.dumps({**runtime, "url": url, "runtime": str(runtime_path)}, ensure_ascii=False))
     sys.stdout.flush()
     if open_browser:

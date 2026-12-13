@@ -223,6 +223,55 @@ class ScoringTests(unittest.TestCase):
                 self.assertFalse(self.lex.score(text).is_event)
         self.assertTrue(self.lex.score("你管那么多？？？？").is_event)
 
+    def test_venting_flag_on_third_party_report(self):
+        text = "我真是服了！！！我 Mac 上明明关了这个功能，Windows 那边又给我反向同步？？？？"
+        prev = (
+            "明白，你是退出 A 再关机，没在 B 上退出账号。"
+            "不像是关机把 Mac 踢下线了；先不用开 Windows。"
+        )
+        result = self.lex.score(text, prev_assistant_text=prev)
+        self.assertIn("venting", result.flags)
+        self.assertTrue(result.is_event)
+        baseline = self.lex.score(text)
+        self.assertAlmostEqual(result.score, baseline.score)
+        self.assertEqual(result.raw, baseline.raw)
+        self.assertEqual(result.categories, baseline.categories)
+        self.assertEqual(result.is_event, baseline.is_event)
+
+    def test_venting_flag_ignores_ai_work_request(self):
+        prev = "v0.8 已合并到 main，并发布到 GitHub。"
+        for text in (
+            "版本号更新啊？？？？",
+            "这个 bug 不需要修？？？？",
+            "这里设计不对啊。推荐不要自己复制。",
+            "先修这个 bug。这能修？？？？",
+        ):
+            with self.subTest(text=text):
+                result = self.lex.score(text, prev_assistant_text=prev)
+                self.assertNotIn("venting", result.flags)
+
+    def test_venting_flag_ignores_quote_challenge(self):
+        prev = "手机端的日历同步功能已经恢复正常。"
+        result = self.lex.score(
+            "手机端的日历同步功能已经恢复正常？？？明明还是失败啊！",
+            prev_assistant_text=prev,
+        )
+        self.assertNotIn("venting", result.flags)
+
+    def test_venting_flag_ignores_ai_agency(self):
+        result = self.lex.score(
+            "我就说为啥给我写一堆屎山！！！！",
+            prev_assistant_text="我看了 AGENTS.md，需要改的地方分三类。",
+        )
+        self.assertNotIn("venting", result.flags)
+
+    def test_venting_flag_ignores_other_ai_actor(self):
+        result = self.lex.score(
+            "我靠 gemini 给我改的什么 UI。撤回所有 UI 改动！",
+            prev_assistant_text="0.7.1 已部署，服务已重启。",
+        )
+        self.assertNotIn("venting", result.flags)
+
 
 if __name__ == "__main__":
     unittest.main()

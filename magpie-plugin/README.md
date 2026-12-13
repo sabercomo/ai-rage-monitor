@@ -20,13 +20,24 @@ magpie plugin add "/Users/mercury/AI Rage Monitor/magpie-plugin"
 
 插件第一次加载时会找 `rage-mcp`/`rage` 或 `~/.local/bin/rage`，没有就试着用 `python3 -m rage serve` 拉起本地 daemon；也可以用环境变量 `RAGE_BIN`、`RAGE_HOME`、`RAGE_DB` 指定。
 
+## Docker / 容器里的 Magpie
+
+Magpie 常装在 Docker 里，插件和 hooks 也会在容器内运行。默认的 `runtime.json` + `127.0.0.1` 只在同机/同容器成立；跨容器时设置：
+
+```text
+RAGE_API_URL=http://rage:8787
+RAGE_API_TOKEN=<与 rage serve 的 RAGE_TOKEN 相同>
+```
+
+设置后插件跳过 `runtime.json` 和本地 daemon 拉起，直接请求该 origin。`RAGE_API_URL` 只写到 origin；完整 compose、sidecar 和宿主 daemon 方案见 [deploy/docker/README.md](../deploy/docker/README.md)。
+
 ## 侧栏
 
-`page/index.html` 只读 `page/data.js` 快照（插件每 15 秒写一次），不联网、不发请求。显示：本周破防指数、今天/最近一小时、前三模型、最近案发、来源和扫描时间。
+侧栏复用本地报告的整活版和简洁版，通过报告内「设置」切换。两种视图只读 `page/data.js`（默认每 15 秒更新），使用最近 90 天的统计和脱敏案发片段，不联网。词库编辑和完整对话上下文仍在独立本地报告中。
 
-页面必须加载 `_magpie/bridge.js` 并在 `app.js` 里 `await magpie.ready`；否则 Magpie 10 秒内收不到 hello，会显示「此页面已停止工作 / 页面没有响应」。
+修改 `src/rage/web/report*` 后，从仓库根执行 `node magpie-plugin/build-page.mjs` 重新生成侧栏资产，再部署插件。在 Magpie 中按 ⌘R 可重新加载已打开的插件页面。
 
-`page/data.js` 是运行时生成的私密快照，已加入仓库的 `.gitignore`，不会提交。全新安装时文件可能不存在，插件加载后会写入。
+`page/data.js` 是运行时私密快照，已加入 `.gitignore`，不入库。全新安装后由插件后台生成。
 
 ## 工具
 
@@ -52,7 +63,7 @@ Magpie 要求 hooks 必须导出 `onRequest`，所以文件里保留一个直通
 
 - 只保留 `ctx.origin` 为 `local` 或 `magpie-key` 的请求；远程/网关密钥流量默认跳过。
 - 子代理请求默认跳过；需要时在插件 Options 里设 `{"includeSubagents": true}`。
-- 只在本机 `127.0.0.1` 上发送；不写 Magpie 日志，不上传。
+- 默认只向本机 `127.0.0.1` 发送；Docker 用显式 `RAGE_API_URL` 时只访问该容器网络地址，不写 Magpie 日志，不上传。
 - 5 分钟内相同轮次去重。
 - 核心按轮追加，保留完整会话；日志重扫（包括 `reset: true`）不清除已入库的 Magpie 历史。
 
@@ -82,6 +93,8 @@ rage index
 - `RAGE_DB`：SQLite 路径（默认 macOS `~/Library/Application Support/AIRageMonitor/rage.sqlite`，Windows `%LOCALAPPDATA%\AIRageMonitor\rage.sqlite`）。
 - `RAGE_BIN`：`rage` 可执行文件。
 - `RAGE_HOME`：核心源码目录（没有安装 `rage` 时用 `python -m rage`）。
+- `RAGE_API_URL`：显式 daemon origin，例如 `http://rage:8787`；用于 Docker sidecar / 宿主 daemon，只写到 origin。
+- `RAGE_API_TOKEN`：与 `RAGE_API_URL` 配对，值必须等于 `rage serve` 的 `RAGE_TOKEN`。
 - `RAGE_EMBED_URL` / `RAGE_EMBED_MODEL` / `RAGE_EMBED_KEY`：本地 embedding。
 
 ## 开发
@@ -91,7 +104,7 @@ cd magpie-plugin
 npm test
 ```
 
-测试覆盖四种请求/回复形状的消息提取和侧栏快照字段；不访问网络。
+测试覆盖四种请求/回复形状的消息提取、侧栏快照字段和远程 daemon 配置；不访问网络。
 
 ## 许可
 

@@ -7,19 +7,11 @@
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-  const root = document.documentElement;
   const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   let data = null;
   let status = null;
   let cases = [];
-  let theme = "light";
-  try {
-    theme = localStorage.getItem("rage-theme") || "light";
-  } catch (_) {
-    theme = "light";
-  }
-
   const tooltip = $("#globalTooltip");
   function showTooltip(html, x, y) {
     tooltip.innerHTML = html;
@@ -40,33 +32,6 @@
     if (text) text.textContent = `读取本地数据失败：${message}。请确认 rage serve 仍在运行。`;
     const delta = $("#heroDeltaLine");
     if (delta) delta.textContent = "读取本地数据失败。";
-  }
-
-  function applyTheme(next, save = true) {
-    theme = next;
-    root.setAttribute("data-theme", next);
-    $$(".theme-toggle-btn").forEach((button) => {
-      const sun = button.querySelector(".icon-sun");
-      const moon = button.querySelector(".icon-moon");
-      const label = button.querySelector(".theme-label");
-      if (next === "dark") {
-        if (sun) sun.classList.remove("hidden");
-        if (moon) moon.classList.add("hidden");
-        if (label) label.textContent = "浅色";
-      } else {
-        if (sun) sun.classList.add("hidden");
-        if (moon) moon.classList.remove("hidden");
-        if (label) label.textContent = "深色";
-      }
-    });
-    if (save) {
-      try {
-        localStorage.setItem("rage-theme", next);
-      } catch (_) {
-        /* private mode */
-      }
-    }
-    if (data) renderTrendChart();
   }
 
   function renderMasthead() {
@@ -498,6 +463,7 @@
           </div>
           <div>
             <div class="flex flex-wrap gap-1.5 mb-3.5">${tags}</div>
+            ${R.hasVenting(item.flags) ? `<div class="simple-flag-row"><span class="s-flag" tabindex="0" role="note" data-tip="${R.VENTING_TIP}"><span class="s-flag-i">i</span><span>第三方吐槽</span><span class="s-flag-sub">复查</span></span></div>` : ""}
             <p class="redact-target pt-3.5 border-t border-[var(--border-hairline)] text-xs leading-relaxed t-tertiary m-0 mb-4">${context}</p>
             <button type="button" data-id="${R.esc(item.id)}" class="open-case-btn inline-flex items-center gap-1.5 text-xs font-medium t-primary hover:t-red transition-colors cursor-pointer">
               <span>查看上下文</span>
@@ -582,6 +548,7 @@
     const modal = $("#caseModal");
     const body = $("#modalBody");
     $("#modalTitle").textContent = "证据上下文";
+    $("#modalFlag").hidden = true;
     $("#modalSubtitle").textContent = id;
     body.innerHTML = '<p class="text-xs t-tertiary">读取中…</p>';
     modal.classList.add("open");
@@ -589,6 +556,7 @@
     $("#closeModalBtn").focus();
     try {
       const item = await R.api("/api/case", { id, context: 3 });
+      $("#modalFlag").hidden = !R.hasVenting(item.flags);
       $("#modalSubtitle").textContent = `${R.shortTs(item.ts)} · ${item.model || "未记录"} · ${item.source_label || ""}`;
       body.innerHTML = (item.context || [])
         .map((turn) => {
@@ -617,8 +585,8 @@
   }
 
   function bindUi() {
-    $$(".theme-toggle-btn").forEach((button) => {
-      button.addEventListener("click", () => applyTheme(theme === "dark" ? "light" : "dark"));
+    document.addEventListener("rage-theme-change", () => {
+      if (data) renderTrendChart();
     });
 
     const redactToggle = $("#redactToggle");
@@ -671,7 +639,6 @@
   }
 
   async function init() {
-    applyTheme(theme, false);
     bindUi();
     R.initSettings();
     try {
@@ -679,6 +646,7 @@
       data = payload.data;
       status = payload.status;
       renderAll();
+      R.openWidgetTarget(openCaseModal);
     } catch (error) {
       console.error(error);
       toastError(error.message || String(error));

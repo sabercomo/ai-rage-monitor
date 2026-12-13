@@ -98,6 +98,7 @@
     renderModels(data.models || []);
 
     const latest = data.latest_case;
+    $("caseFlag").hidden = !(Array.isArray(latest?.flags) && latest.flags.includes("venting"));
     $("caseText").textContent = latest?.excerpt || "最近没有破防事件。";
     $("caseTime").textContent = latest ? shortTime(latest.ts) : "";
     $("caseMeta").textContent = latest

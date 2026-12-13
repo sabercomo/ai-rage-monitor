@@ -44,6 +44,7 @@
       --accent-red-border: rgba(220, 38, 38, 0.22);
       --accent-teal: #0D9488;
       --accent-teal-soft: #F0FDFA;
+      --flag-border: rgba(13, 148, 136, 0.42);
       --shadow-card: 0 1px 2px rgba(17, 24, 39, 0.04), 0 8px 24px -12px rgba(17, 24, 39, 0.06);
       --shadow-float: 0 12px 32px -8px rgba(17, 24, 39, 0.16), 0 2px 6px rgba(17, 24, 39, 0.08);
       --tooltip-bg: rgba(17, 24, 39, 0.94);
@@ -57,38 +58,6 @@
       --heat-4: #E55B5B;
       --heat-5: #C81E1E;
       --heat-6: #991B1B;
-    }
-
-    [data-theme="dark"] {
-      --bg-canvas: #0B0D11;
-      --bg-card: #13161C;
-      --bg-subtle: #181C24;
-      --bg-muted: #202530;
-      --border-hairline: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.16);
-      --ink-primary: #F3F4F6;
-      --ink-secondary: #9CA3AF;
-      --ink-tertiary: #6B7280;
-      --accent-red: #F43F5E;
-      --accent-rose: #FB7185;
-      --accent-red-soft: rgba(244, 63, 94, 0.12);
-      --accent-red-tint: rgba(244, 63, 94, 0.22);
-      --accent-red-border: rgba(244, 63, 94, 0.35);
-      --accent-teal: #2DD4BF;
-      --accent-teal-soft: rgba(45, 212, 191, 0.12);
-      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px -12px rgba(0, 0, 0, 0.5);
-      --shadow-float: 0 16px 40px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
-      --tooltip-bg: rgba(24, 28, 36, 0.96);
-      --tooltip-ink: #F9FAFB;
-      --mark-bg: linear-gradient(transparent 58%, rgba(244, 63, 94, 0.34) 58%);
-      /* Heatmap 6-step palette (Dark) */
-      --heat-0: #1A1E26;
-      --heat-1: #3B1822;
-      --heat-2: #5C1D2D;
-      --heat-3: #882339;
-      --heat-4: #BE2846;
-      --heat-5: #E11D48;
-      --heat-6: #FB7185;
     }
 
     * { box-sizing: border-box; }
@@ -278,52 +247,127 @@
       }
     }
 
-    /* Settings / custom lexicon */
-    .settings-status { font-size: 11px; line-height: 1.5; color: var(--ink-tertiary); }
-    .settings-status.is-error { color: var(--accent-red); }
-    .settings-status.is-ok { color: var(--accent-teal); }
+    /* Read-only review flag (venting) */
+    .simple-flag-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 0 12px;
+    }
+    .s-flag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border: 1px dashed var(--flag-border);
+      border-radius: 7px;
+      background: var(--accent-teal-soft);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.2;
+      color: var(--accent-teal);
+      cursor: help;
+      user-select: none;
+      white-space: nowrap;
+      transition: border-style 0.12s ease, background-color 0.12s ease;
+    }
+    .s-flag:hover,
+    .s-flag:focus-visible {
+      border-style: solid;
+      outline: none;
+    }
+    .s-flag-i {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 12px;
+      height: 12px;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      font-size: 8px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .s-flag-sub {
+      padding-left: 6px;
+      border-left: 1px solid var(--border-hairline);
+      font-size: 10px;
+      color: var(--ink-tertiary);
+    }
+    .rage-tip {
+      position: fixed;
+      z-index: 1000;
+      max-width: 286px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--tooltip-bg, rgba(17, 24, 39, 0.96));
+      color: var(--tooltip-ink, #F9FAFB);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 32px -8px rgba(17, 24, 39, 0.35);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.6;
+      opacity: 0;
+      transform: translateY(4px);
+      pointer-events: none;
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    .rage-tip.show { opacity: 1; transform: translateY(0); }
+
   </style>
+  <script src="/static/report-common.js"></script>
 </head>
 <body class="font-sans antialiased">
 
   <!-- Shared Floating Tooltip -->
   <div id="globalTooltip" class="glass-tooltip" role="tooltip" aria-hidden="true"></div>
 
+  <header class="rm-top">
+    <div class="rm-bar">
+      <div class="flex items-center gap-3">
+        <!-- Modernized SVG Gauge Logo -->
+        <div class="w-10 h-10 rounded-xl surface-card flex items-center justify-center shrink-0">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4.5 16.5a8.5 8.5 0 0 1 15 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.28"/>
+            <path d="M15.8 9.2a8.5 8.5 0 0 1 3.7 7.3" stroke="var(--accent-red)" stroke-width="2" stroke-linecap="round"/>
+            <path d="M12 16.5l4.6-6.2" stroke="var(--accent-red)" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="16.5" r="2" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <div class="text-sm font-semibold tracking-tight t-primary leading-tight">AI Rage Monitor</div>
+          <div class="text-[11px] t-tertiary tracking-wide mt-0.5">本地情绪档案</div>
+        </div>
+      </div>
+      <div class="rm-act">
+        <button type="button" class="theme-icon" aria-label="切换至深色"><svg class="ray" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 1.5v2.3m0 16.4v2.3M1.5 12h2.3m16.4 0h2.3M4.6 4.6l1.6 1.6m11.6 11.6 1.6 1.6M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="crescent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M20.8 14.6A9.15 9.15 0 0 1 9.4 3.2 9 9 0 1 0 20.8 14.6Z"/></svg></button>
+        <!-- Share Redaction Toggle -->
+        <button id="redactToggle" type="button" aria-pressed="false" aria-label="分享打码" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium border border-[var(--border-strong)] bg-[var(--bg-card)] t-primary hover:bg-[var(--bg-muted)] transition-all cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+            <line x1="1" y1="1" x2="23" y2="23"/>
+          </svg>
+          <span class="btn-label">分享打码</span>
+        </button>
+      </div>
+      <div class="rm-tools">
+        <div class="skins" role="group" aria-label="切换皮肤" title="切换皮肤">
+          <button type="button" data-skin="fun" aria-pressed="false" title="切换到整活版"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 2 4l7 2 4-5 2 6 7-1-3.5 6 4 5-7 .2L13 23l-5-5-6 1.5 3.2-5.4z"/><path d="M12 9v3.5m0 3h.05"/></svg>整活</button>
+          <button type="button" data-skin="simple" aria-pressed="true" title="切换到简洁版"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.5 8h9m-9 4h9m-9 4h5"/></svg>简洁</button>
+        </div>
+        <button id="settingsToggle" aria-haspopup="dialog" type="button"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m10 2-.55 2.36-2 .9-2.17-1.22-2.82 4.8 1.95 1.61v2.97L2.5 15l2.78 4.86 2.28-1.14 1.94.85L10 22h4l.6-2.48 2-.85 2.08 1.16 2.82-4.8-1.9-1.63v-2.92l1.9-1.57-2.81-4.85-2.18 1.17-1.94-.85L14 2z"/><circle cx="12" cy="12" r="3.3"/></svg>设置</button>
+      </div>
+    </div>
+  </header>
+
   <!-- Main Shell: Max-width 1380px -->
-  <div class="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
+  <div class="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-7">
     <div class="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-8 items-start">
 
       <!-- =========================================================
            LEFT STICKY RAIL (Desktop) / TOP STICKY BAR (Mobile/Tablet)
            ========================================================= -->
-      <aside class="lg:sticky lg:top-8 z-30 mb-6 lg:mb-0">
-        <!-- Brand Header -->
-        <div class="flex items-center justify-between lg:block mb-4 lg:mb-7 px-1">
-          <div class="flex items-center gap-3">
-            <!-- Modernized SVG Gauge Logo -->
-            <div class="w-10 h-10 rounded-xl surface-card flex items-center justify-center shrink-0">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M4.5 16.5a8.5 8.5 0 0 1 15 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.28"/>
-                <path d="M15.8 9.2a8.5 8.5 0 0 1 3.7 7.3" stroke="var(--accent-red)" stroke-width="2" stroke-linecap="round"/>
-                <path d="M12 16.5l4.6-6.2" stroke="var(--accent-red)" stroke-width="2" stroke-linecap="round"/>
-                <circle cx="12" cy="16.5" r="2" fill="currentColor"/>
-              </svg>
-            </div>
-            <div>
-              <div class="text-sm font-semibold tracking-tight t-primary leading-tight">AI Rage Monitor</div>
-              <div class="text-[11px] t-tertiary tracking-wide mt-0.5">本地情绪档案</div>
-            </div>
-          </div>
-
-          <!-- Mobile Quick Actions -->
-          <div class="flex items-center gap-2 lg:hidden">
-            <button type="button" class="theme-toggle-btn inline-flex items-center justify-center w-9 h-9 rounded-xl surface-card t-secondary hover:t-primary" aria-label="切换浅色或深色主题" title="切换主题">
-              <svg class="icon-sun w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-              <svg class="icon-moon w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-            </button>
-          </div>
-        </div>
-
+      <aside class="lg:sticky lg:top-24 z-30 mb-6 lg:mb-0">
         <!-- Navigation Links -->
         <nav class="flex lg:flex-col gap-1 overflow-x-auto no-scrollbar py-1 lg:py-0 -mx-1 px-1" aria-label="报告目录">
           <a href="#overview" class="nav-pill active inline-flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] whitespace-nowrap">
@@ -384,32 +428,6 @@
               </span>
             </div>
 
-            <div class="flex items-center gap-2">
-              <!-- Theme Toggle (Desktop) -->
-              <button type="button" class="theme-toggle-btn hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium surface-subtle t-secondary hover:t-primary transition-colors cursor-pointer" aria-label="切换浅色或深色主题">
-                <svg class="icon-sun w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-                <svg class="icon-moon w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-                <span class="theme-label">深色</span>
-              </button>
-
-              <!-- Share Redaction Toggle -->
-              <button id="redactToggle" type="button" aria-pressed="false" aria-label="分享打码" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium border border-[var(--border-strong)] bg-[var(--bg-card)] t-primary hover:bg-[var(--bg-muted)] transition-all cursor-pointer">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
-                  <line x1="1" y1="1" x2="23" y2="23"/>
-                </svg>
-                <span class="btn-label">分享打码</span>
-              </button>
-
-              <!-- Settings / style / custom lexicon -->
-              <button id="settingsToggle" type="button" aria-haspopup="dialog" aria-label="设置" title="界面风格与自定义词库" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium border border-[var(--border-strong)] bg-[var(--bg-card)] t-primary hover:bg-[var(--bg-muted)] transition-all cursor-pointer">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="4"/>
-                  <path d="M12 2v3m0 14v3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M2 12h3m14 0h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>
-                </svg>
-                <span>设置</span>
-              </button>
-            </div>
           </div>
 
           <!-- Title & Security Stamp -->
@@ -857,6 +875,9 @@
           <div class="flex items-center gap-2">
             <h3 id="modalTitle" class="text-sm font-semibold t-primary m-0">证据上下文</h3>
             <span id="modalBadge" class="px-2 py-0.5 rounded-full text-[10px] font-medium surface-subtle t-tertiary">真实上下文 · 默认脱敏</span>
+            <span id="modalFlag" class="s-flag" role="note" data-tip="更像是在向 AI 吐槽第三方（系统、账号、同步等），不是直接冲 AI。只读标记，仅作复查线索，不影响分数和破防判定。" hidden>
+              <span class="s-flag-i">i</span><span>第三方吐槽</span><span class="s-flag-sub">复查</span>
+            </span>
           </div>
           <div id="modalSubtitle" class="text-[11px] font-mono t-tertiary mt-0.5"></div>
         </div>
@@ -868,58 +889,6 @@
     </div>
   </div>
 
-  <!-- Settings / style / custom lexicon -->
-  <div id="settingsModal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true">
-    <div class="modal-panel surface-card rounded-[20px] w-full max-w-2xl overflow-hidden">
-      <div class="flex items-center justify-between gap-3 px-6 py-4 border-b border-[var(--border-hairline)]">
-        <div>
-          <div class="flex items-center gap-2">
-            <h3 id="settingsTitle" class="text-sm font-semibold t-primary m-0">设置</h3>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-medium surface-subtle t-tertiary">界面风格 · 自定义词库</span>
-          </div>
-          <div class="text-[11px] t-tertiary mt-0.5">切换只换外观，分析结果不变。</div>
-        </div>
-        <button id="closeSettings" type="button" aria-label="关闭设置" class="w-8 h-8 rounded-lg surface-subtle flex items-center justify-center t-secondary hover:t-primary cursor-pointer">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-      <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
-        <section>
-          <p class="text-xs font-semibold t-primary m-0">界面风格</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-            <button type="button" class="text-left p-4 rounded-xl border-2 border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] cursor-pointer" data-style="simple" aria-current="true">
-              <div class="text-sm font-semibold t-primary">📄 简洁版</div>
-              <p class="text-[11px] leading-relaxed t-secondary mt-1.5 mb-0">白纸卡片、数据优先，保留明暗主题与证据回溯。</p>
-              <span class="inline-flex mt-3 px-2 py-0.5 rounded-md text-[10px] font-medium bg-[var(--accent-red)] text-white">当前</span>
-            </button>
-            <button type="button" class="text-left p-4 rounded-xl border border-[var(--border-hairline)] surface-subtle hover:bg-[var(--bg-muted)] cursor-pointer" data-style="fun">
-              <div class="text-sm font-semibold t-primary">💥 整活版</div>
-              <p class="text-[11px] leading-relaxed t-secondary mt-1.5 mb-0">漫画通缉榜、红温黄豆、弹幕与拍桌粒子。</p>
-              <span class="inline-flex mt-3 px-2 py-0.5 rounded-md text-[10px] font-medium border border-[var(--border-strong)] t-secondary">切过去</span>
-            </button>
-          </div>
-          <p class="text-[11px] leading-relaxed t-tertiary mt-2">切换只换外观，分析结果不变；会记住选择。</p>
-        </section>
-
-        <section class="pt-5 border-t border-[var(--border-hairline)]">
-          <div class="flex items-center justify-between gap-3">
-            <p class="text-xs font-semibold t-primary m-0">自定义词库</p>
-            <span id="lexiconSource" class="px-2 py-0.5 rounded-full text-[10px] font-medium surface-subtle t-tertiary">读取中…</span>
-          </div>
-          <p class="text-[11px] leading-relaxed t-secondary mt-1.5">编辑完整词库 JSON 后保存。内置词条不会被删除，新增的 terms / patterns / safe_patterns 会写入用户覆盖；「保存并重算全部」会让历史评分也使用新词库。</p>
-          <textarea id="lexiconEditor" spellcheck="false" placeholder='{"version":"0.3","categories":{...}}' class="w-full min-h-[260px] mt-3 p-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] t-primary font-mono text-[11px] leading-relaxed resize-y"></textarea>
-          <div class="flex flex-wrap items-center gap-2.5 mt-3">
-            <button id="lexiconSave" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium border border-[var(--accent-red)] bg-[var(--accent-red)] text-white hover:opacity-90 cursor-pointer">保存</button>
-            <button id="lexiconRescan" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium border border-[var(--border-strong)] bg-[var(--bg-card)] t-primary hover:bg-[var(--bg-muted)] cursor-pointer">保存并重算全部</button>
-            <button id="lexiconReset" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium border border-[var(--border-strong)] bg-[var(--bg-card)] t-primary hover:bg-[var(--bg-muted)] cursor-pointer">恢复默认</button>
-            <span id="lexiconStatus" class="settings-status" role="status" aria-live="polite"></span>
-          </div>
-        </section>
-      </div>
-    </div>
-  </div>
-
-  <script src="/static/report-common.js"></script>
   <script src="/static/report-simple.js"></script>
 </body>
 </html>

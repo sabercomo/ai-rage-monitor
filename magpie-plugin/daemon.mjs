@@ -37,9 +37,33 @@ export function readRuntime() {
   }
 }
 
+export function runtimeFromEnv(env = process.env) {
+  const raw = String(env.RAGE_API_URL || "").trim();
+  if (!raw) return null;
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error("RAGE_API_URL 不是合法 URL");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("RAGE_API_URL 只支持 http:// 或 https://");
+  }
+  if (parsed.pathname !== "/" && parsed.pathname !== "") {
+    throw new Error("RAGE_API_URL 只写到 origin，例如 http://rage:8787");
+  }
+  const token = String(env.RAGE_API_TOKEN || "").trim();
+  if (!token) throw new Error("设置了 RAGE_API_URL 时必须同时设置 RAGE_API_TOKEN");
+  return { baseUrl: parsed.origin, token, remote: true };
+}
+
+function runtimeBase(runtime) {
+  return runtime.baseUrl || `http://127.0.0.1:${runtime.port}`;
+}
+
 export async function healthy(runtime) {
   try {
-    const response = await fetch(`http://127.0.0.1:${runtime.port}/health`, {
+    const response = await fetch(`${runtimeBase(runtime)}/health`, {
       signal: AbortSignal.timeout(700),
     });
     return response.ok;
@@ -53,6 +77,11 @@ let pending = null;
 export function ensureDaemon() {
   if (pending) return pending;
   pending = (async () => {
+    const remote = runtimeFromEnv();
+    if (remote) {
+      if (await healthy(remote)) return remote;
+      throw new Error(`RAGE_API_URL 不可达：${remote.baseUrl}`);
+    }
     const current = readRuntime();
     if (current && (await healthy(current))) return current;
     startDaemon();
@@ -127,7 +156,7 @@ function launch(command, args, env) {
 
 export async function api(path, { method = "GET", query = {}, body, timeout = 8000 } = {}) {
   const runtime = await ensureDaemon();
-  const url = new URL(path, `http://127.0.0.1:${runtime.port}`);
+  const url = new URL(path, `${runtimeBase(runtime)}/`);
   url.searchParams.set("token", runtime.token);
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, value);

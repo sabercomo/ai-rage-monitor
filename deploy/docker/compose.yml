@@ -1,0 +1,42 @@
+name: ai-rage-monitor
+
+services:
+  rage:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: ai-rage-monitor:local
+    restart: unless-stopped
+    environment:
+      RAGE_TOKEN: ${RAGE_TOKEN:?set RAGE_TOKEN in deploy/docker/.env}
+      RAGE_DB: /data/rage.sqlite
+    volumes:
+      - rage-data:/data
+      - ${CLAUDE_PROJECTS:-${HOME}/.claude/projects}:/logs/claude:ro
+      - ${CODEX_HOME:-${HOME}/.codex}:/logs/codex:ro
+    command:
+      - sh
+      - -c
+      - |
+        rage scan --claude-root /logs/claude --codex-home /logs/codex || true
+        exec rage serve --host 0.0.0.0 --port 8787
+    ports:
+      - "127.0.0.1:8787:8787"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health', timeout=2)"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    networks:
+      - rage
+
+volumes:
+  rage-data:
+
+networks:
+  rage:
+    name: ai-rage-monitor

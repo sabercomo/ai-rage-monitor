@@ -1,8 +1,65 @@
 import assert from "node:assert/strict";
+import http from "node:http";
 import test from "node:test";
 
-import { snapshotFrom } from "../daemon.mjs";
+import { api, runtimeFromEnv, snapshotFrom } from "../daemon.mjs";
 import { assistantTextFrom, contentText, turnFrom, userTextFrom } from "../hooks.mjs";
+
+test("explicit remote daemon config", () => {
+  assert.equal(runtimeFromEnv({}), null);
+  assert.deepEqual(runtimeFromEnv({ RAGE_API_URL: "http://rage:8787", RAGE_API_TOKEN: "t" }), {
+    baseUrl: "http://rage:8787",
+    token: "t",
+    remote: true,
+  });
+  assert.throws(() => runtimeFromEnv({ RAGE_API_URL: "http://rage:8787" }), /RAGE_API_TOKEN/);
+  assert.throws(
+    () => runtimeFromEnv({ RAGE_API_URL: "ftp://rage:8787", RAGE_API_TOKEN: "t" }),
+    /http/,
+  );
+  assert.throws(
+    () => runtimeFromEnv({ RAGE_API_URL: "http://rage:8787/api", RAGE_API_TOKEN: "t" }),
+    /origin/,
+  );
+});
+
+test("remote daemon API sends the configured token", async () => {
+  const server = http.createServer((req, res) => {
+    if (req.url === "/health") {
+      res.writeHead(200);
+      res.end("{}");
+      return;
+    }
+    if (req.url?.startsWith("/api/status")) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, url: req.url, header: req.headers["x-rage-token"] }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : null;
+  assert.ok(port);
+
+  const oldUrl = process.env.RAGE_API_URL;
+  const oldToken = process.env.RAGE_API_TOKEN;
+  process.env.RAGE_API_URL = `http://127.0.0.1:${port}`;
+  process.env.RAGE_API_TOKEN = "test-token";
+  try {
+    const data = await api("/api/status");
+    assert.equal(data.ok, true);
+    assert.match(data.url, /token=test-token/);
+    assert.equal(data.header, "test-token");
+  } finally {
+    if (oldUrl === undefined) delete process.env.RAGE_API_URL;
+    else process.env.RAGE_API_URL = oldUrl;
+    if (oldToken === undefined) delete process.env.RAGE_API_TOKEN;
+    else process.env.RAGE_API_TOKEN = oldToken;
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
 
 test("chat request last user message", () => {
   const body = {
