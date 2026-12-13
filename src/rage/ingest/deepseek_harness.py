@@ -53,7 +53,10 @@ def _lines(path: Path) -> Iterator[str]:
         argv = [node, "-e", _NODE_DECODER, "--", str(path)]
     else:
         raise ValueError("DeepSeek Harness 需要 Python 3.14+、本机 zstd 或支持 zstd 的 Node.js")
-    with subprocess.Popen(argv, stdout=subprocess.PIPE, text=True, encoding="utf-8") as process:
+    with subprocess.Popen(
+        argv, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    ) as process:
         with process.stdout as stream:
             yield from stream
         if process.wait() != 0:

@@ -64,12 +64,21 @@ def default_antigravity_roots() -> list[Path]:
 
 def default_local_paths() -> dict[str, Path | list[Path] | None]:
     home = Path.home()
-    qoder_db = home / "Library/Application Support/com.qoder.app.stable/main.sqlite"
+    qoder_db = None
+    if sys.platform == "darwin":
+        qoder_db = home / "Library/Application Support/com.qoder.app.stable/main.sqlite"
+    elif sys.platform == "win32":
+        roaming = Path(os.environ.get("APPDATA", home / "AppData/Roaming"))
+        qoder_db = [
+            roaming / app / "main.sqlite"
+            for app in ("com.qoder.app.stable", "com.qodercn.app.stable")
+            if (roaming / app / "main.sqlite").is_file()
+        ]
     return {
         "claude_code": home / ".claude" / "projects",
         "codex": home / ".codex",
         "antigravity": default_antigravity_roots(),
-        "qoder": qoder_db if sys.platform == "darwin" else None,
+        "qoder": qoder_db,
         "deepseek_harness": home / ".dsh" / "sessions",
         "pi": pi.default_root(),
         "gemini_cli": gemini_cli.default_root(),

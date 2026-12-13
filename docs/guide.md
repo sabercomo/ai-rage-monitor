@@ -85,7 +85,7 @@ PYTHONPATH=src python3 -m rage serve --open
 | Claude Code | `claude_code` | `~/.claude/projects/**/*.jsonl` | 跳过旁支、元消息、工具结果和系统注入；可用 `--claude-root` 指定目录 |
 | Codex | `codex` | `~/.codex/sessions` 和 `~/.codex/archived_sessions` 下的 `rollout-*.jsonl` | 区分用户输入与环境、附件头和 AGENTS.md 注入；`--codex-home` 指向包含上述子目录的根目录 |
 | Antigravity | `antigravity` | `~/.gemini/antigravity`、`~/.gemini/antigravity-cli` 和 Orca 的 `agy-sessions`；可用 `--antigravity-root` 指定 | 从会话 SQLite 读取用户轮次和可用的模型信息；助手正文不可靠，无法还原完整上下文 |
-| Qoder | `qoder` | macOS 默认 `~/Library/Application Support/com.qoder.app.stable/main.sqlite`；可用 `--qoder-db` 指定数据库文件 | 只读普通桌面会话的用户输入和可见助手文本；不读取 Qoder CLI 统计缓存 |
+| Qoder | `qoder` | macOS 默认 `~/Library/Application Support/com.qoder.app.stable/main.sqlite`。Windows 自动查找 `%APPDATA%` 下 `com.qoder.app.stable` 和 `com.qodercn.app.stable` 中的 `main.sqlite`。可用 `--qoder-db` 指定数据库文件 | 只读普通桌面会话的用户输入和可见助手文本；不读取 Qoder CLI 统计缓存 |
 | DeepSeek Harness | `deepseek_harness` | `~/.dsh/sessions/**/session.v4.jsonl.zstd`；可用 `--dsh-root` 指定会话根目录 | 只读 v4 格式的主会话，过滤系统注入、工具、审批和分身；保留可见助手文本 |
 | Pi | `pi` | `~/.pi/agent/sessions/` 的 JSONL；支持 `PI_CODING_AGENT_SESSION_DIR`、`PI_CODING_AGENT_DIR` 和显式的 `--pi-root` | 树形会话只读最后保存的分支；不计入 fork 搬过来的旧轮次。过滤工具、摘要、自定义扩展消息与已标注的附件和技能块；早期线性日志也可读 |
 | Gemini CLI | `gemini_cli` | `~/.gemini/tmp/<项目>/chats/session-*.json[l]`；支持 `GEMINI_CLI_HOME`，可用 `--gemini-root` 指定目录或文件 | 只读主会话，重放 JSONL 更新与撤回；工具回执即使标成用户也不计入，跳过系统/钩子上下文 |

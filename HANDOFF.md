@@ -208,6 +208,8 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 
 ### 5.5 Windows
 
+- 2026-12-13 同步至 `14f818e`，补齐 Windows 下 Qoder 两个桌面版的自动发现，并隐藏 DeepSeek Harness 解压子进程的控制台。实测 Qoder 4 个会话、4 条用户消息，DeepSeek Harness 3 个会话、14 条用户消息。Pi、Gemini CLI、OpenCode 在此机没有读到会话。新版托盘全量扫描 138 个会话、1,055 条用户消息、31 次事件、0 错误。Python 118 项、Node 12 项测试通过。
+
 - 2026-12-13 Windows 端已同步至 `195acb3`，包含评分 0.4、时间及多来源筛选、新应用图标和文档更新。
 - [apps/windows](apps/windows) 移除首次启动的 Windows 11 弹窗，按托盘所在屏幕的工作区、缩放和窗口外框定位。普通和固定面板复用 `compact.js` 的指针捕获，固定时保留位置并收起原面板。NSIS 安装模式改为 `currentUser`。
 - Rust 1.94.0 + Tauri CLI 2.13.1（npm）完成 release 构建。用本机 PyInstaller 6.21.0 生成 onedir 核心，临时 `bundle.resources` 配置加入 `rage.exe` 和 `_internal/`。本地 `dist/windows/` 有两种安装包及 MSI 解出的可运行目录。常规源码构建仍需另配核心。
