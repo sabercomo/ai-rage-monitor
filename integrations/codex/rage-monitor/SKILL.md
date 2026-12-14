@@ -22,7 +22,7 @@ rage explain <消息 id 或后缀> --json
 如果 `rage` 不在 PATH，用项目内入口：
 
 ```bash
-PYTHONPATH="/Users/mercury/AI Rage Monitor/src" python3 -m rage stats --days 7 --json
+PYTHONPATH="/path/to/ai-rage-monitor/src" python3 -m rage stats --days 7 --json
 ```
 
 要刷新数据时先显式扫描（默认扫 Claude Code 和 Codex）：
