@@ -281,10 +281,10 @@ PYTHONPATH=src python3 -m rage serve --db .data/rage.sqlite
 (cd deploy/docker && docker compose up --build -d)
 
 # Magpie / Claude Code / Codex 接入
-magpie plugin add "/Users/mercury/AI Rage Monitor/magpie-plugin"
-claude --plugin-dir "/Users/mercury/AI Rage Monitor/integrations/claude-code"
+magpie plugin add "/path/to/ai-rage-monitor/magpie-plugin"
+claude --plugin-dir "/path/to/ai-rage-monitor/integrations/claude-code"
 mkdir -p ~/.codex/skills
-cp -R "/Users/mercury/AI Rage Monitor/integrations/codex/rage-monitor" ~/.codex/skills/
+cp -R "/path/to/ai-rage-monitor/integrations/codex/rage-monitor" ~/.codex/skills/
 codex mcp add rage -- rage-mcp
 ```
 
