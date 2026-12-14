@@ -7,7 +7,7 @@ Ask Claude Code about your own AI frustration data without leaving the terminal.
 Install the Python core first:
 
 ```bash
-cd "/Users/mercury/AI Rage Monitor"
+cd "/path/to/ai-rage-monitor"
 python3 -m pip install -e .
 rage scan
 ```
@@ -17,7 +17,7 @@ rage scan
 ## Usage
 
 ```bash
-claude --plugin-dir "/Users/mercury/AI Rage Monitor/integrations/claude-code"
+claude --plugin-dir "/path/to/ai-rage-monitor/integrations/claude-code"
 ```
 
 Then run `/rage`, `/rage search 导出按钮`, `/rage case <id>`, `/rage explain <id>`, or just ask “这周谁最气人”.
