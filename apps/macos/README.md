@@ -7,7 +7,7 @@ Swift/AppKit 菜单栏壳，加载本地 `rage serve` 的紧凑面板和完整�
 先安装核心并扫描一次：
 
 ```bash
-cd "/Users/mercury/AI Rage Monitor"
+cd "/path/to/ai-rage-monitor"
 python3 -m pip install -e .
 rage scan
 ```
@@ -19,7 +19,7 @@ App 启动时会读取 `~/Library/Application Support/AIRageMonitor/runtime.json
 ```bash
 cd apps/macos
 swift build
-RAGE_DB="/Users/mercury/AI Rage Monitor/.data/rage.sqlite" .build/debug/RageMonitor
+RAGE_DB="/path/to/ai-rage-monitor/.data/rage.sqlite" .build/debug/RageMonitor
 ```
 
 `RAGE_DB` 只用于开发时指向仓库里的数据库。正式使用不设它，走默认数据库。
