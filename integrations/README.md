@@ -5,7 +5,7 @@
 ## 先安装核心
 
 ```bash
-cd "/Users/mercury/AI Rage Monitor"
+cd "/path/to/ai-rage-monitor"
 python3 -m pip install -e .
 rage scan
 rage stats --days 7
@@ -24,7 +24,7 @@ rage stats --days 7
 本地加载：
 
 ```bash
-claude --plugin-dir "/Users/mercury/AI Rage Monitor/integrations/claude-code"
+claude --plugin-dir "/path/to/ai-rage-monitor/integrations/claude-code"
 ```
 
 或者把该目录加进自己的插件市场/插件目录。加载后可以用：
@@ -43,7 +43,7 @@ claude --plugin-dir "/Users/mercury/AI Rage Monitor/integrations/claude-code"
 
 ```bash
 mkdir -p ~/.codex/skills
-cp -R "/Users/mercury/AI Rage Monitor/integrations/codex/rage-monitor" ~/.codex/skills/
+cp -R "/path/to/ai-rage-monitor/integrations/codex/rage-monitor" ~/.codex/skills/
 ```
 
 然后可以直接问 Codex「帮我查这周谁最气人」「找一下因为导出按钮骂人的那次」。skill 会调用 `rage stats` / `rage search` / `rage case`。
@@ -77,7 +77,7 @@ Claude Desktop、Cursor、Windsurf、Magpie 等都填同一条：
     "rage": {
       "command": "python3",
       "args": ["-m", "rage.mcp_server"],
-      "env": { "PYTHONPATH": "/Users/mercury/AI Rage Monitor/src" }
+      "env": { "PYTHONPATH": "/path/to/ai-rage-monitor/src" }
     }
   }
 }
